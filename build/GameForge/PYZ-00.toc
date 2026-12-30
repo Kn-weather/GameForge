@@ -1,5 +1,5 @@
 ('E:\\Downloads\\CRITICAL '
- 'ELEMENTS\\GameForge\\Builds\\GameForge\\gf\\build\\GameForge\\PYZ-00.pyz',
+ 'ELEMENTS\\GameForge\\gf\\build\\GameForge\\PYZ-00.pyz',
  [('PySide6',
    'C:\\Users\\jturn\\AppData\\Roaming\\Python\\Python313\\site-packages\\PySide6\\__init__.py',
    'PYMODULE'),
