@@ -78,10 +78,19 @@ def app():
 def fake_dialogs(monkeypatch):
     CALLS["mb"].clear(); CALLS["urls"].clear()
     for k in SCRIPT: SCRIPT[k].clear()
-    monkeypatch.setattr(gf, "QMessageBox", FakeMB)
-    monkeypatch.setattr(gf, "QInputDialog", FakeInput)
-    monkeypatch.setattr(gf, "QFileDialog", FakeDlg)
-    monkeypatch.setattr(gf, "QDesktopServices", FakeDesk)
+    # 0.9.3 (E0): the app is split into modules, so the scripted choices are
+    # patched on the Qt classes themselves — the same fakes, the same recorded
+    # calls, but every module sees them, and a module this fixture does not
+    # know about can never raise a real modal dialog inside a headless run.
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(FakeMB.question))
+    monkeypatch.setattr(QMessageBox, "information", staticmethod(FakeMB.information))
+    monkeypatch.setattr(QMessageBox, "warning", staticmethod(FakeMB.warning))
+    monkeypatch.setattr(QMessageBox, "critical", staticmethod(FakeMB.critical))
+    monkeypatch.setattr(QInputDialog, "getText", staticmethod(FakeInput.getText))
+    monkeypatch.setattr(QInputDialog, "getItem", staticmethod(FakeInput.getItem))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(FakeDlg.getOpenFileName))
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(FakeDlg.getExistingDirectory))
+    monkeypatch.setattr(QDesktopServices, "openUrl", staticmethod(FakeDesk.openUrl))
     yield
 
 @pytest.fixture()

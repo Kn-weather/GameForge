@@ -1,6 +1,6 @@
 # GameForge
 
-A no-code editor for game data stored in YAML files. Point it at a folder: each file becomes a tab, each top-level entry appears in the list, and you edit its fields on the right. The Build and Play buttons close the loop — edit, save, build, play, without writing code or hand-editing YAML. And since 0.9, when the folder is the **Rogue Tyrants** `settings/` folder, an **Assets** tab turns the game's art & sound manifest into the same no-code loop: pick a key, replace its file, build, play. Since 0.9.1, an error log and a Debug window (F12) make failures visible instead of silent — and a committed test suite (`py -m pytest`) keeps every promise re-checkable. 0.9.2 hardens that set before it ships: Restore can no longer silently discard a pending edit, and `requirements.txt` pins the tested dependency versions for the suite and the .exe build.
+A no-code editor for game data stored in YAML files. Point it at a folder: each file becomes a tab, each top-level entry appears in the list, and you edit its fields on the right. The Build and Play buttons close the loop — edit, save, build, play, without writing code or hand-editing YAML. And since 0.9, when the folder is the **Rogue Tyrants** `settings/` folder, an **Assets** tab turns the game's art & sound manifest into the same no-code loop: pick a key, replace its file, build, play. Since 0.9.1, an error log and a Debug window (F12) make failures visible instead of silent — and a committed test suite (`py -m pytest`) keeps every promise re-checkable. 0.9.2 hardens that set before it ships: Restore can no longer silently discard a pending edit, and `requirements.txt` pins the tested dependency versions for the suite and the .exe build. 0.9.3 (E0) splits the source into focused modules — `gameforge.py` stays the entry point and the import surface; nothing user-facing changed.
 
 It was built for Rogue Tyrants (`settings/` folder), but works on any folder of block-style YAML data.
 
@@ -140,13 +140,13 @@ calling anything done. Hand it to any AI you enlist.
 
 ## Testing
 
-The committed suite (0.9.2) runs headless on any machine — Qt offscreen, a throwaway HOME, scripted dialogs — and stops on the first failure:
+The committed suite (0.9.3) runs headless on any machine — Qt offscreen, a throwaway HOME, scripted dialogs — and stops on the first failure:
 
 ```
 py -m pip install -r requirements.txt
 py -m pytest
 ```
 
-It carries the S0 baseline (the 58-check step-1 run) plus one regression test per fix — the 0.9.1 set fails on the 0.9 code, and the 0.9.2 Restore guard fails on 0.9.1; all pass on the current version. Point `GF_RT_SETTINGS` at a Rogue Tyrants `settings/` folder to add the real-data gate — all eleven settings files parse and round-trip byte-for-byte, and the Assets tree groups exactly as documented; without it, those five tests skip with the reason.
+It carries the S0 baseline (the 58-check step-1 run) plus one regression test per fix — the 0.9.1 set fails on the 0.9 code, and the 0.9.2 Restore guard fails on 0.9.1; all pass on the current version. Since the 0.9.3 module split, the scripted dialogs are patched on the Qt classes themselves, so every module sees them in a headless run. Point `GF_RT_SETTINGS` at a Rogue Tyrants `settings/` folder to add the real-data gate — all eleven settings files parse and round-trip byte-for-byte, and the Assets tree groups exactly as documented; without it, those five tests skip with the reason.
 
 Historical — version 0.9 was checked headless on Linux against a copy of the Rogue Tyrants repo: 85 checks — the 0.7 set (redo, copy/paste, new files, Save As, the Browse pickers, tabs, labels, the ref dialect, save byte-fidelity, backups, and the full edit → save → `build.py` → play loop including a deliberately broken build and recovery) plus the Assets page: the grouped tree and its counts, previews, the search filter, Replace refusals (non-PNG, broken PNG, wrong audio format) and the tools/ repoint, all three Add-new-key shapes with their refusal paths, the undo semantics, the build-error jump to the named key, and the game build's own refusal of a hand-corrupted image and audio file. A real swap (the level background + the bat death cue) was built and played in a live delve, then reverted byte-for-byte. The `.exe` build was not re-tested.

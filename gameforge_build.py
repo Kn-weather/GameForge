@@ -1,0 +1,170 @@
+"""The no-code loop — Project (the per-folder game name, build command,
+build folder, play file and drop-down lists, stored outside the game
+folder), Build (Ctrl+B: run the game's own build command, stream its
+output, and on failure jump to the file it names — and to the KEY on the
+Assets page when a manifest failure names one) and Play (Ctrl+P: open the
+built game file)."""
+import re
+from pathlib import Path
+from PySide6.QtCore import QProcess, QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog,
+                               QFormLayout, QHBoxLayout, QLabel, QLineEdit,
+                               QMessageBox, QPlainTextEdit, QPushButton,
+                               QWidget)
+from gameforge_log import LOG
+
+
+class BuildMixin:
+    """The Project / Build / Play half of the Main window."""
+
+    # ── project / build / play: the no-code loop ───────────────────────────
+    def pick_dir(self, w, title):
+        """Folder picker that fills a path field, opening where it points."""
+        start = w.text().strip() or (str(self.folder.parent) if self.folder else "")
+        p = QFileDialog.getExistingDirectory(self, title, start)
+        if p: w.setText(p)
+
+    def pick_file(self, w, title):
+        """File picker that fills a path field, opening where it points."""
+        start = w.text().strip() or (str(self.folder.parent) if self.folder else "")
+        p, _ = QFileDialog.getOpenFileName(self, title, start, "Game file (*.html *.htm);;All files (*)")
+        if p: w.setText(p)
+
+    def project_ui(self):
+        """Build the Project dialog; returns (dialog, widgets) for project()."""
+        p = self.profile
+        dlg = QDialog(self); dlg.setWindowTitle("Project")
+        form = QFormLayout(dlg)
+        widgets = {"game": QLineEdit(p.game), "cmd": QLineEdit(p.build_cmd),
+                   "wdir": QLineEdit(p.build_dir), "play": QLineEdit(p.play)}
+        def with_browse(key, fn, title):
+            b = QPushButton("Browse…"); b.clicked.connect(lambda: fn(widgets[key], title))
+            box = QWidget(); lay = QHBoxLayout(box)
+            lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(4)
+            lay.addWidget(widgets[key], 1); lay.addWidget(b)
+            widgets["browse_" + key] = b
+            return box
+        enums = QPlainTextEdit(", ".join(f"{k}: {', '.join(v)}" for k, v in p.enums.items()))
+        enums.setPlaceholderText("one per line:  facing: west, east")
+        widgets["enums"] = enums
+        rows = [("Game name", widgets["game"]), ("Build command", widgets["cmd"]),
+                ("Build folder", with_browse("wdir", self.pick_dir, "Choose the build folder")),
+                ("Play file", with_browse("play", self.pick_file, "Choose the game file")),
+                ("Drop-down lists", enums)]
+        for label, w in rows: form.addRow(label, w)
+        hint = QLabel("Changes are stored outside the game folder, so the game's repo checks stay green.")
+        hint.setWordWrap(True); form.addRow(hint)
+        btns = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Close); form.addRow(btns)
+        btns.accepted.connect(dlg.accept)
+        return dlg, widgets
+
+    def project(self):
+        if getattr(self, "profile", None) is None:   # 0.9.1: no folder open is a message, not a crash
+            return QMessageBox.information(self, "Project",
+                "Open a folder first — Project settings are per folder.")
+        dlg, w = self.project_ui()
+        if dlg.exec() != QDialog.Accepted: return
+        p = self.profile
+        p.game, p.build_cmd, p.build_dir, p.play = (w["game"].text().strip(), w["cmd"].text().strip(),
+            w["wdir"].text().strip(), w["play"].text().strip())
+        p.enums = {}
+        for line in w["enums"].toPlainText().splitlines():
+            if ":" in line:
+                k, _, rest = line.partition(":")
+                vals = [x.strip() for x in rest.split(",") if x.strip()]
+                if k.strip() and vals: p.enums[k.strip()] = vals
+        p.save(); self.title()
+        self.statusBar().showMessage(f"Project saved for {p.game or self.folder.name}.", 5000)
+
+    def build(self):
+        self.commit()
+        p = getattr(self, "profile", None)
+        if not p or not p.build_cmd or not p.build_dir:
+            return QMessageBox.information(self, "Build", "No build command is set. Use the Project button.")
+        if any(d.dirty() for d in self.docs):
+            if QMessageBox.question(self, "Build", "Save the changes first, then build?") != QMessageBox.Yes:
+                return
+            self.save()
+            if any(d.dirty() for d in self.docs):
+                return QMessageBox.critical(self, "Build", "The files did not save, so nothing was built.")
+        if self.proc is not None:
+            return QMessageBox.information(self, "Build", "A build is already running.")
+        self.outd.show(); self.out.clear()
+        self.out.appendPlainText(f"$ {p.build_cmd}   (in {p.build_dir})\n")
+        args = QProcess.splitCommand(p.build_cmd)
+        self.proc = QProcess(self)
+        self.proc.setWorkingDirectory(p.build_dir)
+        self.proc.readyReadStandardOutput.connect(lambda: self.out.appendPlainText(
+            bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace").rstrip("\n")))
+        self.proc.readyReadStandardError.connect(lambda: self.out.appendPlainText(
+            bytes(self.proc.readAllStandardError()).decode("utf-8", "replace").rstrip("\n")))
+        self.proc.finished.connect(self.built)
+        self.proc.errorOccurred.connect(self.build_failed_to_start)   # 0.9.1 (C2)
+        self.proc.start(args[0], args[1:])
+        self.statusBar().showMessage("Building…")
+    def build_failed_to_start(self, err):
+        """0.9.1 (C2): QProcess could not run the command at all (a bad
+        executable or interpreter) — say so, clean up, log; the Build button
+        stays usable instead of dying until restart."""
+        if self.proc is None: return
+        self.proc.deleteLater(); self.proc = None
+        note = f"The build command could not start (error {err}). Check the Project build command."
+        self.out.appendPlainText(note)
+        self.statusBar().showMessage("Build failed to start — see the output panel.", 8000)
+        LOG.error("build", detail=note)
+    def built(self, code, _status):
+        if self.proc is None: return        # 0.9.1 (C2): errorOccurred already handled it
+        self.proc.deleteLater(); self.proc = None
+        out = self.out.toPlainText()
+        if code == 0:
+            self.statusBar().showMessage("Build OK — the game is updated. Press Play.", 8000)
+        else:
+            self.statusBar().showMessage("Build failed — see the output panel.", 8000)
+            LOG.error("build", detail=f"exit {code}\n{out[-4000:]}")   # 0.9.1: build failures are logged
+            m = re.search(r"([A-Za-z0-9_ .\-\/]+\.ya?ml)[^\n]*?line (\d+)", out)
+            if not m:
+                m = re.search(r"([A-Za-z0-9_ .\-\/]+\.ya?ml)", out)
+            if m:
+                self.jump(m.group(1).strip(), int(m.group(2)) if m.lastindex == 2 else None)
+    def jump(self, filename, line):
+        """Switch to the erroring file's tab and, when the build names a line,
+        select the entity that line belongs to (entries keep their own start
+        lines from the parser). 0.9: a manifest failure names a KEY, not a
+        line — land on that key in the Assets page instead."""
+        name = Path(filename).name
+        if (getattr(self, "assets_ok", False) and name in ("graphics.yaml", "audio.yaml")):
+            m = re.search(r"(?:graphics|audio)\.ya?ml:\s*([a-z0-9_]+):", self.out.toPlainText())
+            if m:
+                self.tabs.setCurrentIndex(len(self.docs))
+                self.fill_assets(select=m.group(1))
+                self.statusBar().showMessage(f"Jumped to {m.group(1)} on the Assets page — see the output panel.", 8000)
+                return
+        for i, d in enumerate(self.docs):
+            if d.path.name == name:
+                self.tabs.setCurrentIndex(i)
+                if line:
+                    starts = []
+                    def collect(node, path):
+                        for k, v in (node.items() if isinstance(node, dict) else []):
+                            start = getattr(getattr(v, "lc", None), "line", None)
+                            if start is not None and start < line:
+                                starts.append((start, path + (k,)))
+                            if isinstance(v, dict) and len(path) < 2:
+                                collect(v, path + (k,))
+                    collect(d.data, ())
+                    if starts:
+                        starts.sort()
+                        self.fill_list(select=starts[-1][1])
+                self.statusBar().showMessage(f"Jumped to {name}" + (f" line {line}" if line else "") + " — see the output panel.", 8000)
+                return
+    def play(self):
+        p = getattr(self, "profile", None)
+        if not p or not p.play:
+            return QMessageBox.information(self, "Play", "No game file is set. Use the Project button.")
+        target = Path(p.play)
+        if not target.is_absolute() and self.folder:
+            target = (self.folder / target).resolve()
+        if not target.is_file():
+            return QMessageBox.warning(self, "Play", f"Can't find {target}.\nBuild the game first?")
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(target)))

@@ -96,6 +96,13 @@ since 0.9.1: install once with `py -m pip install -r requirements.txt` (the
 tested pins), then `py -m pytest` from the editor's repo runs the committed
 suite headless and stops on the first failure — the S0 baseline plus one
 regression test per fix. Run it before calling an editor change done, and
-never weaken a test to make it pass. When something fails on the owner's
+never weaken a test to make it pass. Since the 0.9.3 module split, the
+editor's source is a small set of focused modules — `gameforge.py` is the
+entry point and the import surface (the tests still `import gameforge`);
+the implementation lives in `gameforge_core.py` (the YAML dialect, Doc,
+Profile), `gameforge_log.py` (the error log and the Debug window),
+`gameforge_assets.py` (the Assets page), `gameforge_editor.py` (the YAML
+tabs), `gameforge_build.py` (Project / Build / Play) and
+`gameforge_window.py` (the Main window). When something fails on the owner's
 machine, the error log (`GameForge/logs`) and the Debug window's Copy report
 (F12) give the exact record to paste back to you.
