@@ -1,0 +1,43 @@
+# The upgrades - one entry per purchasable. kind: 'click' adds value to
+# every click; kind: 'auto' adds value per second. cost = base_cost x
+# growth^level. Adding an upgrade is one entry here - no code.
+rusty_pick:
+  name: 'Rusty Pick'
+  icon: 'pickhammer'
+  desc: 'Chips more gold from every click.'
+  kind: 'click'
+  value: 1
+  base_cost: 15
+  growth: 1.15
+sharp_pick:
+  name: 'Sharp Pick'
+  icon: 'gem'
+  desc: 'A keener edge, a richer strike.'
+  kind: 'click'
+  value: 4
+  base_cost: 220
+  growth: 1.18
+master_pick:
+  name: 'Master Pick'
+  icon: 'crown'
+  desc: 'The delver craft, perfected.'
+  kind: 'click'
+  value: 16
+  base_cost: 3200
+  growth: 1.2
+apprentice:
+  name: 'Apprentice'
+  icon: 'gears'
+  desc: 'A hired hand mines while you rest.'
+  kind: 'auto'
+  value: 1
+  base_cost: 60
+  growth: 1.15
+crew:
+  name: 'Mining Crew'
+  icon: 'money'
+  desc: 'A full crew works the seam.'
+  kind: 'auto'
+  value: 6
+  base_cost: 900
+  growth: 1.19

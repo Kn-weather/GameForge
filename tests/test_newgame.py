@@ -89,7 +89,9 @@ class TestBuilders:
         assert "single-quoted" in md and "{a.b.c}" in md
         assert "Universal quality standards" in md and "game-icons.net" in md
         assert "Acceptance tests" in md and "NOT VERIFIED" in md
-        assert "engine/" in md and "do not write here" in md
+        assert "engine/" in md and "read-only" in md
+        assert "FORMAT.md" in md                       # the format spec is named
+        assert "WORKING starter clicker" in md         # G2: the project starts playable
         assert "collaborative" in md.lower()
         assert "click rocks to mine gold" in md       # the design rides in
         assert "the rock fights back" in md

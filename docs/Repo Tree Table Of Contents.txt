@@ -1,5 +1,5 @@
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-GAMEFORGE · 0.9.6 · REPO TREE TABLE OF CONTENTS
+GAMEFORGE · 0.9.7 · REPO TREE TABLE OF CONTENTS
 GameForge is the owner's no-code desktop editor (PySide6 + ruamel.yaml) for the
 YAML data + the asset manifests of CRITICAL ELEMENTS: ROGUE TYRANTS — and for any
 folder of block-style YAML data. This is its repository table of contents: every
@@ -70,6 +70,40 @@ build/GameForge/                                                    PyInstaller'
 dist/                                                               PyInstaller's output folder
 dist/GameForge.exe                                                  the built executable (the root copy is this one)
 docs/                                                               the repo's documents
+engine/                                                             the shared GameForge engine (G2) - copied into every New game…
+                                                                    project; games never edit it
+engine/build.py                                                     the builder - each project copies it to its root as build.py;
+                                                                    assembles game/ + settings/ + assets_src/ into one self-
+                                                                    contained index.html (standard library only); --check
+                                                                    validates without writing
+engine/FORMAT.md                                                    the project-format spec: the layout, the strict YAML
+                                                                    dialect, the {{token}} system, the {a.b.c} refs, the
+                                                                    asset manifests, the build globals, the editability rules
+engine/js/core.js                                                   fmt/rng/pick/weighted/clamp/now - the utilities with no
+                                                                    vocabulary (copied out of Rogue Tyrants [SEC-14])
+engine/js/icons.js                                                  the game-icons.net registry (73 icons) + gi() - the
+                                                                    shared icon library ([SEC-04.3]); never emoji
+engine/js/audio.js                                                  the WebAudio engine - buses, one-shot decode, play/
+                                                                    music ([SEC-10]); the cues ride the audio manifest
+engine/js/save.js                                                   the safe save system - failed-load lock, validate-first
+                                                                    import, backup/restore, autosave tick (the engine half of
+                                                                    [SEC-11]; the game registers its own schema
+engine/js/loop.js                                                   the once-ever frame loop that survives a throwing
+                                                                    update (the engine half of [SEC-16])
+engine/css/base.css                                                 the 16:9 stage/frame letterbox + theme variables -
+                                                                    every color and font rides {{theme.*}} tokens (the
+                                                                    engine half of [SEC-02.1])
+starter/                                                            the starter template (G2) - a working clicker every New game…
+                                                                    project ships as; the AI (or the owner) turns it into the
+                                                                    designed game
+starter/game/index.html                                             the HUD + play + shop markup fragment
+starter/game/style.css                                              the starter's look (replaced with the game's own)
+starter/game/main.js                                                the starter clicker: DATA reads, Save.init, Loop.start -
+                                                                    the three patterns every game keeps
+starter/settings/theme.yaml                                         the standard theme keys the engine base reads
+starter/settings/balance.yaml                                       click, crit, economy and autosave numbers
+starter/settings/upgrades.yaml                                      the five starter upgrades - adding one is a
+                                                                    YAML entry, no code
 docs/Repo Tree Table Of Contents.txt                                this map — every path in the repo, hand-maintained
 docs/Update Plans.doc                                               the plan this work follows (plan v3: GameForge as a
                                                                     standalone engine and editor for 2D HTML5 clicker and
@@ -83,6 +117,7 @@ docs/Patch Notes/                                                   the per-vers
 docs/Patch Notes/v0.9.4_PATCH_NOTES.md                              the 0.9.4 repo-repair release notes
 docs/Patch Notes/v0.9.5_PATCH_NOTES.md                              the 0.9.5 (C0) close-out release notes — plan v3 begins
 docs/Patch Notes/v0.9.6_PATCH_NOTES.md                              the 0.9.6 New game wizard + AI Game Maker release notes
+docs/Patch Notes/v0.9.7_PATCH_NOTES.md                              the 0.9.7 G2 engine + starter release notes
 docs/sample/                                                        a sample YAML folder to try the editor standalone (moved under docs/
                                                                     by the reorganization)
 docs/sample/characters.yaml                                         the sample roster entry (hero)
@@ -100,6 +135,9 @@ tests/test_s0.py                                                    the S0 suite
 tests/test_newgame.py                                               the New Game wizard + AI Game Maker suite (0.9.6) —
                                                                     the bank, both generated documents, the project
                                                                     layout, the wizard and the flows, headless
+tests/test_engine.py                                                the G2 engine suite - the dialect, refs, tokens,
+                                                                    assets (each failure mode names its key) and the
+                                                                    wizard-made project through the real builder
 tests/test_rt_realdata.py                                           the optional real-data gate — runs against a copy of the Rogue
                                                                     Tyrants settings when GF_RT_SETTINGS points at one; skips with a
                                                                     reason otherwise
@@ -112,6 +150,6 @@ version/v0.8/GameForge-0.8.zip                                      the 0.8 snap
 version/v0.9.2/gameforge-s0-0.9.2.zip                               the S0 delivery zip (plan v2's gameforge-<phase>-<version> naming)
 version/v0.9.3/gameforge-e0-0.9.3.zip                               the E0 delivery zip
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-46 paths mapped (38 files, 8 folders) — hand-maintained: update this map in the
-same commit that changes the tree · GameForge 0.9.6 · 2027-01-01
+66 paths mapped (57 files, 9 folders) — hand-maintained: update this map in the
+same commit that changes the tree · GameForge 0.9.7 · 2027-01-01
 ══════════════════════════════════════════════════════════════════════════════════════════════════

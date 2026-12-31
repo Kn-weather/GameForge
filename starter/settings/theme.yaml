@@ -1,0 +1,13 @@
+# The theme - colors and fonts, the keys the engine's base styles read
+# (plus any the game adds; every color is lowercase #rrggbb).
+colors:
+  page_bg: '#0d0b08'
+  ink: '#171310'
+  body_text: '#d8cdb8'
+  accent: '#c9a84c'
+  accent_soft: '#8a6d1f'
+  danger: '#a03a2a'
+  ok: '#3f7d4e'
+fonts:
+  display: 'Georgia'
+  body: 'Trebuchet MS'

@@ -60,6 +60,17 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      acceptance tests — handed to any AI coding assistant to build the
      game). The question bank in gameforge_newgame.py is the single source
      of truth both documents are generated from.
+0.9.7 (G2, plan v3): the engine and the starter. engine/ carries the
+     shared runtime every game builds on - the builder (build.py, copied
+     to each project's root), FORMAT.md (the project-format spec), js/
+     (core, icons, audio, save, loop) and css/base.css - copied out of
+     Rogue Tyrants' proven code, game vocabulary left behind. starter/ is
+     a working clicker (a crystal, clicks, crits, five upgrades, autosave)
+     that every New game… project now ships as: the wizard assembles
+     engine/ + starter/ into the project, stamps a per-game save key, and
+     the project Builds and Plays out of the box - the AI (or the owner)
+     then turns the starter into the designed game. Standard library
+     only: a game project needs nothing installed.
 """
 
 import sys

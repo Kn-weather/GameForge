@@ -1,46 +1,54 @@
-GameForge 0.9.6 — the New game wizard + the AI Game Maker
-Base commit: 634c1d0792e2f564c81a1f962ba0878992ceaa9f  ("v0.9.5", 2026-12-31)
-Zip: gameforge-newgame-0.9.6.zip — plan v3's new-project / AI-flow slice
-     (G3's button + G4's AI flow in their pre-engine form, pulled forward at
-     the owner's direction; the shared engine template remains G2's work).
-     No existing feature, data format, profile or backup changed.
+GameForge 0.9.7 — phase G2 (plan v3): the engine and the starter
+Base commit: fcbf4ee5ba4e2f8ea926f27b39a5a4a1e4b76f0f  ("v0.9.6", 2027-01-01)
+Zip: gameforge-g2-0.9.7.zip — the shared runtime every game builds on,
+     copied out of Rogue Tyrants per the E2 ruling. A New game… project
+     is now a working game out of the box (Build -> Play, nothing
+     installed). No existing editor feature, data format, profile or
+     backup changed.
 
-FILES (extract over the GameForge repo root; no wrapper folder):
-  build/gameforge_newgame.py              NEW     the module: the question bank
-                                                   (single source of truth), the pure
-                                                   builders (GAME_DESIGN.md,
-                                                   AI_CREATE_GAME.md, create_project),
-                                                   the wizard and NewGameMixin
-  build/gameforge_window.py               CHANGED the toolbar gains New game…; Main
-                                                   assembles the fourth mixin
-  build/gameforge.py                      CHANGED the 0.9.6 history line; re-exports
-                                                   the new public API; a docstring
-                                                   backslash escape is silenced
-  build/gameforge_core.py                 CHANGED APP_VERSION 0.9.5 -> 0.9.6
-  tests/test_newgame.py                   NEW     16 checks: bank integrity (+ the
-                                                   no-emoji house rule), both document
-                                                   builders, genre-following, project
-                                                   layout + dialect quoting,
-                                                   existing-folder refusal, wizard
-                                                   collect/genre-rebuild/required
-                                                   gating, cancelled + full flows,
-                                                   the copy/open dialog
-  README.md                               CHANGED the New game section + the 0.9.6 line
-  CHANGELOG.md                            CHANGED the 0.9.6 entry
-  version.txt                             CHANGED v0.9.6
-  docs/Repo Tree Table Of Contents.txt    CHANGED +module row, +test row, +patch-notes
-                                                   row; version stamps refreshed
-  docs/Patch Notes/v0.9.6_PATCH_NOTES.md  NEW     the release notes + owner run sheet
-  MANIFEST.txt                            THIS    this file
-Nothing to delete this time (the 0.9.5 push applied build/pytest.ini's removal).
+NEW FILES:
+  engine/build.py                the builder (copied to each project's root)
+  engine/FORMAT.md               the project-format spec
+  engine/js/core.js              fmt/rng/pick/clamp utilities
+  engine/js/icons.js             the game-icons.net registry + gi()
+  engine/js/audio.js             the WebAudio engine
+  engine/js/save.js              the safe save system
+  engine/js/loop.js              the once-ever frame loop
+  engine/css/base.css            the 16:9 stage + theme variables
+  starter/game/index.html        the starter's markup fragment
+  starter/game/style.css         the starter's look
+  starter/game/main.js           the starter clicker (the 3 patterns)
+  starter/settings/theme.yaml    the standard theme keys
+  starter/settings/balance.yaml  click / crit / economy / autosave numbers
+  starter/settings/upgrades.yaml the five starter upgrades
+  tests/test_engine.py           18 checks: dialect, refs, tokens, assets,
+                                 the wizard flow through the real builder
+  docs/Patch Notes/v0.9.7_PATCH_NOTES.md   the release notes + owner test
+
+CHANGED FILES:
+  build/gameforge_newgame.py     the wizard assembles engine/ + starter/ into
+                                 each project, stamps a per-game save key;
+                                 the AI brief points at FORMAT.md and the
+                                 working starter
+  build/gameforge.py             the 0.9.7 history line
+  build/gameforge_core.py        APP_VERSION 0.9.6 -> 0.9.7
+  tests/test_newgame.py          the brief's new contract wording
+  README.md                      the engine + starter section
+  CHANGELOG.md                   the 0.9.7 entry
+  version.txt                    v0.9.7
+  docs/Repo Tree Table Of Contents.txt  +engine/ +starter/ +test rows, stamps
+  MANIFEST.txt                   this file
 
 TEST RESULTS (headless Linux — Debian 13, Python 3.12.16, PySide6 6.12.1,
 ruamel.yaml 0.19.1, pytest 9.0.2):
-  Without a Rogue Tyrants copy (the plan v3 gate):   63 passed, 5 skipped.
+  Without a Rogue Tyrants copy (plan v3 gate):   82 passed, 5 skipped.
   With GF_RT_SETTINGS at a copy of the game's
-  settings/ (11 files round-trip byte-for-byte):     68 passed.
-  Plus a real end-to-end outside pytest: the wizard driven like a user, the
-  project created, both documents inspected (genre section present, default
-  markers correct, every contract marker in the brief).
-  .exe build (build\build_exe.bat) + Windows manual check: NOT VERIFIED —
-  the owner's steps are in the patch notes.
+  settings/ (11 files round-trip byte-for-byte): 87 passed.
+  Real headless-browser run of the G2 gate: a wizard-made project —
+  loads clean, clicks pay, crits land, upgrades buy, save survives
+  reload, 400px mobile layout fits.
+  .exe build + Windows manual check:             NOT VERIFIED (owner steps
+                                                 in the patch notes). The
+                                                 .exe does not yet bundle
+                                                 engine/ + starter/ (G3);
+                                                 run from source for now.

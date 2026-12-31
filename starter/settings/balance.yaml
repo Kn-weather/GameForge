@@ -1,0 +1,10 @@
+# The balance - every number the game tunes. The engine resolves
+# {{balance.click.base}} at build; code reads DATA.balance at runtime.
+click:
+  base: 1
+  crit_chance: 0.05
+  crit_mult: 5
+economy:
+  start_gold: 0
+autosave:
+  seconds: 10
