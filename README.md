@@ -1,6 +1,6 @@
 # GameForge
 
-A no-code editor for game data stored in YAML files. Point it at a folder: each file becomes a tab, each top-level entry appears in the list, and you edit its fields on the right. The Build and Play buttons close the loop — edit, save, build, play, without writing code or hand-editing YAML. And since 0.9, when the folder is the **Rogue Tyrants** `settings/` folder, an **Assets** tab turns the game's art & sound manifest into the same no-code loop: pick a key, replace its file, build, play.
+A no-code editor for game data stored in YAML files. Point it at a folder: each file becomes a tab, each top-level entry appears in the list, and you edit its fields on the right. The Build and Play buttons close the loop — edit, save, build, play, without writing code or hand-editing YAML. And since 0.9, when the folder is the **Rogue Tyrants** `settings/` folder, an **Assets** tab turns the game's art & sound manifest into the same no-code loop: pick a key, replace its file, build, play. Since 0.9.1, an error log and a Debug window (F12) make failures visible instead of silent — and a committed test suite (`py -m pytest`) keeps every promise re-checkable. 0.9.2 hardens that set before it ships: Restore can no longer silently discard a pending edit, and `requirements.txt` pins the tested dependency versions for the suite and the .exe build.
 
 It was built for Rogue Tyrants (`settings/` folder), but works on any folder of block-style YAML data.
 
@@ -11,16 +11,18 @@ GameForge develops in its own repository — github.com/Kn-weather/GameForge (th
 ## Build and run (Windows)
 
 1. Install [Python](https://www.python.org/downloads/).
-2. Unzip the folder and double-click `build_exe.bat`. It needs internet access to download PySide6, ruamel.yaml and PyInstaller.
+2. Unzip the folder and double-click `build_exe.bat`. It installs the pinned, tested versions from `requirements.txt` (PySide6, ruamel.yaml, PyInstaller; needs internet once) and then builds.
 3. Run `dist\GameForge.exe`.
 4. Click **Open folder** and pick `sample` to try it out.
 
 To run it without building an `.exe`, open a terminal in the GameForge folder:
 
 ```
-py -m pip install PySide6 ruamel.yaml
+py -m pip install -r requirements.txt
 py gameforge.py sample
 ```
+
+(`requirements.txt` also carries `pytest` for the test suite and `PyInstaller` for the .exe — one install sets up everything.)
 
 ## The no-code loop
 
@@ -51,6 +53,14 @@ Open the Rogue Tyrants `settings/` folder and the last tab is **Assets**: the wh
 - The loop is the same one: Replace → **Save all (Ctrl+S)** → **Build (Ctrl+B)** → **Play (Ctrl+P)**. The game's build embeds the new bytes and regenerates the pack; a failed build that names a manifest key jumps straight to that key on the Assets page.
 - Undo (Ctrl+Z) on the Assets tab steps back the manifest edits. A swapped file stays on disk (unreferenced, harmless) — if the row and the file disagree, the key's panel says so and the game's build names the key. Replace again to settle it.
 - The game's build is the authority: every file must exist at the manifest's recorded size **and** its bytes must really decode as the declared format — a broken image fails the build with the key named, so bad art can't ship silently.
+
+## The error log and the Debug window (0.9.1)
+
+Failures used to be silent: the windowed .exe has no console, so an error inside a button or a slot just vanished. Now everything is captured.
+
+- The **log** lives in `GameForge/logs` in your user folder, never inside a game folder — the last 5 files at 1 MB each. Each record carries the time, level, editor version, action, file and the full traceback; no passwords and no whole file contents are ever written. Captured: unhandled exceptions (including inside Qt slots), thread errors, Qt warnings, build failures, and builds that fail to start.
+- The **Debug window** (F12 or the Debug button) shows the log live with Info/Warning/Error filters, the versions and the open folder at the top. **Copy report** puts a paste-anywhere report on the clipboard; **Open log folder** reveals the files; **Clear view** empties the display only — the files stay.
+- Errors also show a short plain message in the app (the status bar), not only in the log. And if logging itself fails, the editor keeps running — logging can never take the app down.
 
 ## Your data files
 
@@ -118,6 +128,8 @@ Saved to `GameForgeBackups` in your user folder, one dated folder per save or re
 - A new entry only works if the game's build accepts it: duplicate a working entry and change its values, rather than adding from blank.
 - Rogue Tyrants declares its settings files: a new file or a saved copy in its `settings/` folder will fail the game's repo check. Keep copies elsewhere, or move one in deliberately when you mean it.
 - On the Assets page, the entity tools (Duplicate, Delete, Add field, Copy, Paste) don't act — the page edits art through its own buttons. A brand-new animation family is still a catalog edit: duplicate a family on the Sprites tab, then add its frames with Add new key….
+- A file with a UTF-8 BOM, a `---` document marker, or CRLF line endings loads faithfully; those bytes are normalized away by the first save that follows a real edit.
+- Only key-position 3-part refs (`{a.b.c}`) are live. Other bare dotted-ref shapes load and save exactly as they are — the editor warns about them in the log and on the status bar, and typing one stores it as text and says so.
 
 ## The AI coder's guide
 
@@ -128,4 +140,13 @@ calling anything done. Hand it to any AI you enlist.
 
 ## Testing
 
-Version 0.9 was checked headless on Linux against a copy of the Rogue Tyrants repo: 85 checks — the 0.7 set (redo, copy/paste, new files, Save As, the Browse pickers, tabs, labels, the ref dialect, save byte-fidelity, backups, and the full edit → save → `build.py` → play loop including a deliberately broken build and recovery) plus the Assets page: the grouped tree and its counts, previews, the search filter, Replace refusals (non-PNG, broken PNG, wrong audio format) and the tools/ repoint, all three Add-new-key shapes with their refusal paths, the undo semantics, the build-error jump to the named key, and the game build's own refusal of a hand-corrupted image and audio file. A real swap (the level background + the bat death cue) was built and played in a live delve, then reverted byte-for-byte. The `.exe` build was not re-tested.
+The committed suite (0.9.2) runs headless on any machine — Qt offscreen, a throwaway HOME, scripted dialogs — and stops on the first failure:
+
+```
+py -m pip install -r requirements.txt
+py -m pytest
+```
+
+It carries the S0 baseline (the 58-check step-1 run) plus one regression test per fix — the 0.9.1 set fails on the 0.9 code, and the 0.9.2 Restore guard fails on 0.9.1; all pass on the current version. Point `GF_RT_SETTINGS` at a Rogue Tyrants `settings/` folder to add the real-data gate — all eleven settings files parse and round-trip byte-for-byte, and the Assets tree groups exactly as documented; without it, those five tests skip with the reason.
+
+Historical — version 0.9 was checked headless on Linux against a copy of the Rogue Tyrants repo: 85 checks — the 0.7 set (redo, copy/paste, new files, Save As, the Browse pickers, tabs, labels, the ref dialect, save byte-fidelity, backups, and the full edit → save → `build.py` → play loop including a deliberately broken build and recovery) plus the Assets page: the grouped tree and its counts, previews, the search filter, Replace refusals (non-PNG, broken PNG, wrong audio format) and the tools/ repoint, all three Add-new-key shapes with their refusal paths, the undo semantics, the build-error jump to the named key, and the game build's own refusal of a hand-corrupted image and audio file. A real swap (the level background + the bat death cue) was built and played in a live delve, then reverted byte-for-byte. The `.exe` build was not re-tested.

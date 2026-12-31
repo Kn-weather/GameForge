@@ -10,9 +10,9 @@ is the contract between your work and their editing surface.
 GameForge develops in its own repository — github.com/Kn-weather/GameForge (the
 source, the packaged .exe, its own README + CHANGELOG and repo tree map). The
 game repository carries the shipped snapshot: `tools/Docs/GameForge/` (the loose
-gf/ source tree) + `tools/Docs/GameForge.zip`. The two must always tell one
-story — when the editor changes, resync both copies, and the game's CHANGELOG
-records which GameForge version shipped with it.
+source tree) + `tools/Docs/GameForge.zip`. The two must always tell one
+story — when the editor changes, resync the game's copies, and the game's
+CHANGELOG records which GameForge version shipped with it.
 
 ## The one rule
 
@@ -90,3 +90,12 @@ Run the game's own gates on the exact file that will ship (for Rogue Tyrants:
 root — both must pass; the gate includes the ASSETS INVENTORY pair, so a pack
 or catalog change needs its `--assets-txt` regeneration first). Then the
 owner's part stays true: their push is the only manual step.
+
+If your change touches GameForge itself (the editor), it has its own gate
+since 0.9.1: install once with `py -m pip install -r requirements.txt` (the
+tested pins), then `py -m pytest` from the editor's repo runs the committed
+suite headless and stops on the first failure — the S0 baseline plus one
+regression test per fix. Run it before calling an editor change done, and
+never weaken a test to make it pass. When something fails on the owner's
+machine, the error log (`GameForge/logs`) and the Debug window's Copy report
+(F12) give the exact record to paste back to you.

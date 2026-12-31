@@ -1,0 +1,75 @@
+A-01 [INFO] sandbox versions  -- python 3.12.16 · PySide6 6.12.1 · ruamel.yaml 0.19.1 · offscreen
+A-02 [INFO] owner machine (Windows, local Python, bundled PySide6)  -- NOT VERIFIABLE from this sandbox
+This plugin does not support propagateSizeHints()
+B-01 [PASS] startup with no folder: window constructs
+B-02 [FAIL] Project button with no folder open  -- BUG C1 CONFIRMED: AttributeError ('Main' object has no attribute 'profile') — unhandled in a slot; observed PySide6 6.12 behavior: traceback to stderr (invisible in the windowed .exe) and the feature dies silently; no log exists
+B-03 [FAIL] load() of a nonexistent folder  -- BUG C2 CONFIRMED: FileNotFoundError unhandled (crash when a bad path is passed as the CLI arg; direct call aborts the caller)
+B-04 [PASS] startup with missing last folder stays closed  -- the is_dir() guard skips the load
+B-05 [PASS] damaged profile is ignored, folder still loads
+C-01 [PASS] sample folder: 2 tabs (Characters, Pets)
+C-02 [PASS] empty folder loads with 0 tabs, no crash
+C-03 [PASS] broken YAML -> (error) tab, file untouched
+C-04 [PASS] wrong-encoding file -> (error) tab, bytes untouched
+C-05 [PASS] schema.yaml is ignored, other files load
+C-06 [PASS] RT settings copy: 11 YAML tabs, all parse
+C-07 [PASS] Assets tab appears beside the YAML tabs
+This plugin does not support propagateSizeHints()
+C-08 [PASS] every RT YAML tab renders its list without exception
+C-09 [PASS] byte-for-byte round-trip of all 11 RT files
+C-10 [INFO] RT Assets tree groups  -- Sprite families (48) | Party models (9) | Statics (28) | Audio · music (2) | Audio · effects (14)
+C-10 [PASS] Assets tree shows the documented groups
+C-11 [PASS] selecting a frame key shows the asset panel
+D-R1 [PASS] 3-segment bare ref loads as a live ref (marker string)
+D-R2 [PASS] 4-segment bare ref mangles into a flow mapping on load  -- BUG D1 CONFIRMED: value became CommentedMap {'a.b.c.d': None}
+D-R3 [PASS] list-position bare ref mangles into a flow mapping on load  -- BUG D1 (same family): list items are never marked
+D-R4 [PASS] 2-segment bare ref mangles into a flow mapping on load  -- BUG D1 (same family)
+D-R5 [PASS] saving the file restructures lines the user never touched  -- BUG D1: a save silently rewrites the mangled lines
+D-R6 [PASS] typing a 3-segment ref stores a live ref
+D-R7 [PASS] typing a 4-segment ref silently stores quoted text, not a live ref  -- BUG W3 CONFIRMED: no warning that it is not a live ref
+C-12 [FAIL] Assets page guards against a wrong-shaped manifest  -- BUG C3 CONFIRMED: KeyError 'families' inside the currentChanged slot — PySide6 prints it to stderr (invisible in the windowed .exe) and the Assets tab is silently blank
+D-01 [PASS] save with no edits changes no bytes
+D-02 [PASS] edit hero hp through the editor widget
+D-03 [PASS] dirty marker shows
+D-04 [PASS] save writes the edit; the other file untouched
+D-05 [PASS] byte fidelity: exactly the edited line differs  -- diff: ['  hp: 120']
+This plugin does not support propagateSizeHints()
+D-06 [PASS] undo steps the edit back
+D-07 [PASS] redo re-applies the edit
+D-08 [PASS] edit survives reload
+D-09 [PASS] duplicate wolf -> wolf_copy
+D-10 [PASS] delete asks, then removes
+D-11 [PASS] copy grabs the entity (internal clip + clipboard attempt)  -- clipboard text present: True
+D-12 [PASS] paste across files lands the entity with a new ID
+D-13 [PASS] add field copies a known field's layout (hp -> whole number)
+D-14 [PASS] new file appears as a dirty tab
+D-15 [PASS] add entity to the new file
+D-16 [PASS] save writes the new file to disk
+D-17 [PASS] Save a copy writes a second file, original unchanged
+D-18 [PASS] backup made before save (all data files)
+D-19 [PASS] restore puts the backup back (hp 100 again)
+D-20 [PASS] outside change is refused, nothing is lost
+D-21 [FAIL] externally-created file with the same name is not silently overwritten  -- BUG D2 CONFIRMED: new files skip the outside-change check and clobbered the external file (a backup was made first, so it is recoverable)
+This plugin does not support propagateSizeHints()
+E-01 [PASS] build runs the game command and streams output
+E-02 [PASS] build without a build command explains instead of crashing
+E-03 [PASS] failing build jumps to the named file's tab
+E-04 [PASS] failing build selects the entity owning that line  -- selected: golem
+E-05 [PASS] manifest failure jumps to the key on the Assets page  -- selection: ('frame', 'bat_walk_3')
+E-06 [FAIL] Replace file… picking the file the key already points at  -- BUG C4 CONFIRMED: shutil.SameFileError unhandled in the slot — traceback to stderr (invisible in the windowed .exe), the swap silently does nothing, no log exists
+E-07 [PASS] Add new key (frame) writes the manifest row + bumps frames
+E-08 [FAIL] one undo reverts both halves of an Add new key  -- BUG W4 CONFIRMED: after 1 undo the manifest row is gone but sprites.yaml still says 4 frames (half-reverted; the build refuses it)
+E-09 [PASS] second undo completes the revert
+E-10 [PASS] final build output line always captured (3 trials)  -- delivered 3/3 — the finished()-before-drain race reproduces when False (Qt documents data can remain unread after finished)
+E-11 [PASS] play without a play file explains instead of crashing
+E-12 [PASS] play opens the built game file (openUrl recorded; interactive open NOT VERIFIED)
+F-01 [PASS] profiles/config live outside the game folder
+
+==============================================================================
+TOTAL 58 checks · PASS 52 · FAIL 6
+  FAIL B-02: Project button with no folder open -- BUG C1 CONFIRMED: AttributeError ('Main' object has no attribute 'profile') — unhandled in a slot; observed PySide6 6.12 behavior: traceback to stderr (invisible in the windowed .exe) and the feature dies silently; no log exists
+  FAIL B-03: load() of a nonexistent folder -- BUG C2 CONFIRMED: FileNotFoundError unhandled (crash when a bad path is passed as the CLI arg; direct call aborts the caller)
+  FAIL C-12: Assets page guards against a wrong-shaped manifest -- BUG C3 CONFIRMED: KeyError 'families' inside the currentChanged slot — PySide6 prints it to stderr (invisible in the windowed .exe) and the Assets tab is silently blank
+  FAIL D-21: externally-created file with the same name is not silently overwritten -- BUG D2 CONFIRMED: new files skip the outside-change check and clobbered the external file (a backup was made first, so it is recoverable)
+  FAIL E-06: Replace file… picking the file the key already points at -- BUG C4 CONFIRMED: shutil.SameFileError unhandled in the slot — traceback to stderr (invisible in the windowed .exe), the swap silently does nothing, no log exists
+  FAIL E-08: one undo reverts both halves of an Add new key -- BUG W4 CONFIRMED: after 1 undo the manifest row is gone but sprites.yaml still says 4 frames (half-reverted; the build refuses it)
+==============================================================================

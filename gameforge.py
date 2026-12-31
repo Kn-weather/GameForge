@@ -10,11 +10,30 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      jump that lands on the key the build complained about. Swaps copy the
      picked file into assets_src/ under the key's own path — the key never
      changes, so no game code or catalog edit is needed.
+0.9.1 (S0 stabilization): an error log (GameForge/logs in the user folder,
+     last 5 files at 1 MB each) and a Debug window (F12) showing it live with
+     level filters; unhandled exceptions, thread errors, Qt warnings and
+     build failures are captured, and errors also show a short plain message
+     in the app. Approved S0 bug fixes land with regression tests
+     (tests/ — py -m pytest -x): the Assets page shape-guards its manifests,
+     a build that fails to start no longer kills the Build button, load()
+     and the Project button survive missing folders, Replace/Add survive
+     filesystem errors (and refuse a same-file swap or a colliding new
+     frame), shortcuts no longer discard uncommitted edits, a failed save
+     never leaves a stray .tmp, the remembered folder is stored absolute,
+     and a damaged profile says so. Bare {dotted.ref} shapes the editor does
+     not mark are detected and warned about — nothing about them changes.
+0.9.2 (pre-push hardening): Restore now flushes a typed-but-uncommitted edit
+     first — the last destructive shortcut missing the D2 rule — so the
+     discard guard can actually warn before a backup overwrites it; and
+     requirements.txt pins the tested dependency versions (PySide6,
+     ruamel.yaml, pytest, PyInstaller) that build_exe.bat installs from.
 """
-import copy, hashlib, io, re, shutil, sys
+import copy, hashlib, io, platform, re, shutil, sys, threading, traceback
 from datetime import datetime
 from pathlib import Path
-from PySide6.QtCore import QProcess, Qt, QTimer, QUrl
+import PySide6
+from PySide6.QtCore import QProcess, Qt, QTimer, QUrl, qInstallMessageHandler
 from PySide6.QtGui import QColor, QDesktopServices, QKeySequence, QPixmap
 from PySide6.QtWidgets import *
 from ruamel.yaml import YAML
@@ -30,10 +49,95 @@ HOME = Path.home() / "GameForge"
 BACKUPS = Path.home() / "GameForgeBackups"
 CONFIG = HOME / "config.yaml"
 PROFILES = HOME / "profiles"
+LOGS = HOME / "logs"
+APP_VERSION = "0.9.2"
+
+# ── 0.9.1: the error log — the owner's safety net for silent failures ──────
+class Log:
+    """Append-only records to GameForge/logs (never inside a game folder).
+    Keeps the last `keep` files at `max_bytes` each; never writes passwords
+    or whole file contents (paths, sizes and tracebacks only). If logging
+    itself fails, it gives up quietly — the app keeps running."""
+    def __init__(self, folder, max_bytes=1_000_000, keep=5):
+        self.folder, self.max_bytes, self.keep = folder, max_bytes, keep
+        self.buf = []                       # (level, text) — the debug window's live view
+        self.path, self.dead = None, False
+        self._open(); self._prune()
+    def _open(self):
+        try:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            self.path = self.folder / (datetime.now().strftime("gameforge_%Y%m%d_%H%M%S") + ".log")
+            if not self.path.exists(): self.path.touch()
+        except OSError:
+            self.dead, self.path = True, None
+    def _prune(self):
+        try:
+            for old in sorted(self.folder.glob("gameforge_*.log"))[:-self.keep]:
+                old.unlink()
+        except OSError:
+            pass
+    def record(self, level, action, file="", detail="", exc=None):
+        text = (f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | {level} | v{APP_VERSION} | "
+                f"{action} | {file or '-'}" + (f" | {detail}" if detail else ""))
+        if exc is not None:
+            text += "\n" + "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+        self.buf.append((level, text))
+        del self.buf[:-4000]
+        try:
+            if not self.dead and self.path is not None:
+                with self.path.open("a", encoding="utf-8") as f:
+                    f.write(text + "\n")
+                if self.path.stat().st_size > self.max_bytes:
+                    self._open(); self._prune()
+        except OSError:
+            self.dead = True                  # logging failed — the app keeps running
+    def info(self, action, file="", detail="", exc=None):    self.record("INFO", action, file, detail, exc)
+    def warning(self, action, file="", detail="", exc=None): self.record("WARNING", action, file, detail, exc)
+    def error(self, action, file="", detail="", exc=None):   self.record("ERROR", action, file, detail, exc)
+
+LOG = Log(LOGS)
+_PREV_EXCEPTHOOK, _PREV_THREAD_HOOK = sys.excepthook, threading.excepthook
+
+def install_error_hooks(window=None):
+    """Capture unhandled exceptions (any thread) and Qt warnings into the
+    log, and show a short plain message in the app — not only in the log.
+    Console behaviour is preserved (the previous hooks still run)."""
+    def on_unhandled(t, v, tb):
+        LOG.error("unhandled", detail=f"{t.__name__}: {v}", exc=v)
+        try:
+            if window is not None:
+                window.statusBar().showMessage("Something failed — open Debug (F12) for the details.", 8000)
+                if getattr(window, "debug_win", None) is not None: window.debug_win.refresh()
+        except Exception:
+            pass
+        _PREV_EXCEPTHOOK(t, v, tb)
+    def on_thread(args):
+        LOG.error("unhandled-thread", detail=f"{args.exc_type.__name__}: {args.exc_value}")
+        try: _PREV_THREAD_HOOK(args)
+        except Exception: pass
+    def on_qt(mode, _ctx, message):
+        LOG.record("INFO" if mode.name == "QtInfoMsg" else "WARNING", "qt", detail=message[:500])
+    global _PREV_EXCEPTHOOK, _PREV_THREAD_HOOK
+    _PREV_EXCEPTHOOK, _PREV_THREAD_HOOK = sys.excepthook, threading.excepthook
+    sys.excepthook = on_unhandled
+    threading.excepthook = on_thread
+    qInstallMessageHandler(on_qt)
 
 # ── the {dotted.ref} dialect: some games read bare refs as values ───────────
 REF_RX = re.compile(r"\{([a-z0-9_]+(?:\.[a-z0-9_]+){2})\}")
 MARK_RX = re.compile(r"<<REF:([a-z0-9_]+(?:\.[a-z0-9_]+){2})>>")
+LOOSE_REF_RX = re.compile(r"\{([a-z0-9_]+(?:\.[a-z0-9_]+)+)\}")   # any dotted shape
+
+def ref_note_lines(text):
+    """Bare-ref shapes the marker does NOT cover (2- or 4+-part refs, list
+    positions). Warning-only: the file loads and saves exactly as before —
+    the owner is told, nothing is rewritten."""
+    out = []
+    for i, line in enumerate(mark_refs(text).splitlines(), 1):
+        if line.lstrip().startswith("#"): continue
+        for m in LOOSE_REF_RX.finditer(line):
+            out.append((i, m.group(1)))
+    return out
 
 def mark_refs(text):
     """Bare {a.b.c} values become quoted markers so YAML sees plain strings."""
@@ -156,6 +260,7 @@ def lookup(data, path):
 class Doc:
     def __init__(self, path):
         self.path, self.error, self.data, self.undo, self.redo = path, "", {}, [], []
+        self.ref_notes = []
         try:
             if not path.exists():          # a brand-new file, not written yet
                 self.disk = None
@@ -171,6 +276,7 @@ class Doc:
             self.error = str(e)
         if not self.error and self.disk is not None:
             self.clean = dump(self.data)
+            self.ref_notes = ref_note_lines(self.disk.decode("utf-8-sig"))
         self.original = copy.deepcopy(self.data)
     def dirty(self): return not self.error and dump(self.data) != self.clean
     def remember(self):
@@ -182,6 +288,7 @@ class Profile:
     a settings folder whose parent holds build.py + index.html."""
     def __init__(self, folder):
         self.folder = folder
+        self.load_error = ""
         self.tag = hashlib.sha1(str(folder.resolve()).encode()).hexdigest()[:6]
         self.path = PROFILES / f"{folder.name}-{self.tag}.yaml"
         self.game, self.build_cmd, self.build_dir, self.play, self.enums, self.labels = "", "", "", "", {}, {}
@@ -202,8 +309,8 @@ class Profile:
                 if d.get(k): setattr(self, k, str(d[k]))
             if isinstance(d.get("enums"), dict): self.enums = d["enums"]
             if isinstance(d.get("labels"), dict): self.labels = d["labels"]
-        except Exception:
-            pass
+        except Exception as e:
+            self.load_error = str(e)      # W10: a damaged profile is reported, not silent
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         out = io.StringIO(); yaml.dump({"game": self.game, "build_cmd": self.build_cmd,
@@ -219,6 +326,7 @@ class Main(QMainWindow):
         self.folder, self.docs, self.goto, self.proc = None, [], None, None
         self.clip = None
         self.assets_ok, self.last_asset_doc = False, None
+        self.debug_win = None
         self.resize(1100, 700)
         bar = self.addToolBar("Main"); bar.setMovable(False)
         for label, fn, key in [("New file", self.new_file, ""), ("Open folder", self.open, "Ctrl+O"),
@@ -236,7 +344,8 @@ class Main(QMainWindow):
         for label, fn, key in [("Project", self.project, ""), ("Build", self.build, "Ctrl+B"), ("Play", self.play, "Ctrl+P")]:
             a = bar.addAction(label, fn); a.setShortcut(QKeySequence(key))
         bar.addSeparator()
-        for label, fn, key in [("Restore backup", self.restore, ""), ("Reload", self.reload, "F5")]:
+        for label, fn, key in [("Restore backup", self.restore, ""), ("Reload", self.reload, "F5"),
+                               ("Debug", self.debug, "F12")]:
             a = bar.addAction(label, fn); a.setShortcut(QKeySequence(key))
         self.search = QLineEdit(placeholderText="Search this tab"); self.search.textChanged.connect(self.fill_list)
         self.tabs = QTabBar(); self.tabs.currentChanged.connect(self.fill_list)
@@ -250,7 +359,7 @@ class Main(QMainWindow):
         self.outd = QDockWidget("Build output", self); self.outd.setWidget(self.out)
         self.outd.setFeatures(QDockWidget.DockWidgetClosable); self.addDockWidget(Qt.BottomDockWidgetArea, self.outd)
         self.outd.hide()
-        self.setCentralWidget(box); self.title()
+        self.title()          # 0.9.1: the second setCentralWidget was dead code (X1)
 
     def title(self):
         game = f" - {self.profile.game}" if getattr(self, "profile", None) and self.profile.game else ""
@@ -276,11 +385,18 @@ class Main(QMainWindow):
         return next((d for d in self.docs if d.path.name == name and not d.error), None)
     def asset_docs(self):
         """(graphics, audio, sprites) — the three files the Assets page reads.
-        All three must parse, or the page doesn't open (a broken manifest is
-        the YAML tabs' problem to fix, with the build's error to guide)."""
+        All three must parse AND carry the game's manifest shape, or the page
+        doesn't open (C1/C5: a broken or foreign-shaped manifest is the YAML
+        tabs' problem to fix, with the build's error to guide)."""
         g, a, s = (self.doc_by_name("graphics.yaml"), self.doc_by_name("audio.yaml"),
                    self.doc_by_name("sprites.yaml"))
-        return (g, a, s) if g and a and s else None
+        if not (g and a and s): return None
+        shape = (isinstance(g.data.get("sprites"), dict)
+                 and isinstance(a.data.get("audio"), dict)
+                 and isinstance(s.data.get("families"), dict)
+                 and isinstance(s.data.get("models"), dict)
+                 and isinstance(s.data.get("statics"), (dict, list)))
+        return (g, a, s) if shape else None
     def on_assets(self):
         return self.assets_ok and self.tabs.currentIndex() == len(self.docs)
     def repo_root(self):
@@ -339,7 +455,7 @@ class Main(QMainWindow):
         stop = group(f"Statics ({len(stats)})", "statics")
         for key in stats: leaf(stop, "static", key)
         for ch in ("music", "effects"):
-            keys = [k for k, row in au.items() if str(row.get("channel")) == ch]
+            keys = [k for k, row in au.items() if isinstance(row, dict) and str(row.get("channel")) == ch]
             atop = group(f"Audio · {ch} ({len(keys)})", "audio")
             for key in keys: leaf(atop, "audio", key)
         self.names.blockSignals(False)
@@ -404,7 +520,7 @@ class Main(QMainWindow):
             else:
                 au = aud.data["audio"]
                 for ch in ("music", "effects"):
-                    row(f"{ch} channel", f"{sum(1 for r in au.values() if str(r.get('channel')) == ch)} cues")
+                    row(f"{ch} channel", f"{sum(1 for r in au.values() if isinstance(r, dict) and str(r.get('channel')) == ch)} cues")
                 button("Add new key…  (a new cue)", lambda: self.add_asset_key("audio"))
             self.fields.expandAll()
             return
@@ -413,11 +529,14 @@ class Main(QMainWindow):
         entry = doc.data[group_name].get(key)
         if entry is None:
             return row("Missing", f"{key} has no manifest row — the build will refuse.")
+        if not isinstance(entry, dict):
+            return row("Unreadable", f"{key}'s manifest row is not a mapping — the build will refuse it.")
         head = QTreeWidgetItem(self.fields, ["ID"])
         ident = QLineEdit(key); ident.setReadOnly(True)
         self.fields.setItemWidget(head, 1, ident)
         row("File", display(entry.get("file", "")))
-        size = int(entry.get("size", 0) or 0)
+        raw_size = entry.get("size", 0)
+        size = raw_size if isinstance(raw_size, int) and not isinstance(raw_size, bool) else 0
         src = self.repo_root() / str(entry.get("file", ""))
         disk = src.stat().st_size if src.is_file() else None
         note = f"  —  the file on disk is {disk:,}" if disk is not None and disk != size else ""
@@ -450,12 +569,29 @@ class Main(QMainWindow):
                                                 str(self.folder) if self.folder else "")
         if path: self.load(Path(path))
     def reload(self):
+        self.commit()                      # 0.9.1 (D2): never drop a typed-but-uncommitted edit
         if self.folder and self.discard_ok(): self.load(self.folder)
     def files(self):
         return sorted(p for p in self.folder.iterdir() if p.suffix.lower() in (".yaml", ".yml") and p.stem.lower() != "schema")
     def load(self, folder):
+        if not folder.is_dir():             # 0.9.1 (C3): a missing folder is a message, not a crash
+            QMessageBox.warning(self, "Open folder", f"{folder} does not exist or is not a folder.")
+            LOG.warning("open", file=str(folder), detail="folder not found; nothing loaded")
+            return
         self.folder = folder; self.docs = [Doc(p) for p in self.files()]
+        self.sweep_tmp()
         self.profile = Profile(folder)
+        if self.profile.load_error:         # 0.9.1 (W10): a damaged profile is no longer silent
+            self.statusBar().showMessage("The saved Project settings could not be read — defaults are in use (Debug, F12, has the details).", 10000)
+            LOG.warning("profile", file=self.profile.path.name, detail=self.profile.load_error)
+        for d in self.docs:
+            if d.error:
+                LOG.warning("load", file=d.path.name, detail=d.error.replace("\n", " ")[:300])
+            for ln, ref in d.ref_notes:     # 0.9.1: warn about unmarked bare-ref shapes — change nothing
+                LOG.warning("ref", file=d.path.name,
+                            detail=f"line {ln}: {{{ref}}} is not the marked 3-part key shape — left exactly as-is")
+        if any(d.ref_notes for d in self.docs):
+            self.statusBar().showMessage("A bare {dotted.ref} shape the editor does not mark was left untouched — see Debug (F12).", 10000)
         self.assets_ok = False; self.last_asset_doc = None
         self.tabs.blockSignals(True)
         while self.tabs.count(): self.tabs.removeTab(0)
@@ -465,11 +601,25 @@ class Main(QMainWindow):
         if self.asset_docs() and (folder.parent / "build.py").is_file():
             self.assets_ok = True
             self.tabs.addTab("Assets")
+        elif (folder.parent / "build.py").is_file() and \
+             {d.path.name for d in self.docs if not d.error} >= {"graphics.yaml", "audio.yaml", "sprites.yaml"}:
+            self.statusBar().showMessage("The Assets page is off: graphics/audio/sprites are present but not the game's manifest shape.", 10000)
+            LOG.warning("assets", detail="Assets page disabled — the manifest shape check failed")
         self.tabs.blockSignals(False); self.fill_list()
         try:
-            HOME.mkdir(exist_ok=True); CONFIG.write_text(str(folder), encoding="utf-8")
+            HOME.mkdir(exist_ok=True); CONFIG.write_text(str(folder.resolve()), encoding="utf-8")
         except OSError:
             pass
+
+    def sweep_tmp(self):
+        """0.9.1 (W1): remove our own stale <name>.tmp from a save that died
+        mid-write — only when the same-named .yaml/.yml sits beside it."""
+        for p in self.folder.glob("*.tmp"):
+            if p.with_suffix(".yaml").exists() or p.with_suffix(".yml").exists():
+                try:
+                    p.unlink(); LOG.info("save", file=p.name, detail="stale .tmp removed on load")
+                except OSError:
+                    pass
 
     def fill_list(self, *_, select=None):
         if self.on_assets(): return self.fill_assets(select=select)
@@ -553,9 +703,15 @@ class Main(QMainWindow):
                 w = holder = QLineEdit(shown)
             def done(w=w):
                 if w.text() == ("" if box[k] is None else display(box[k])): return
-                try: self.change(box, k, convert(box[k], w.text()))
+                try:
+                    self.change(box, k, convert(box[k], w.text()))
                 except ValueError:
                     w.setText(display(box[k])); self.statusBar().showMessage(f"{k} needs a number", 5000)
+                    return
+                t = w.text().strip()          # 0.9.1: a typed ref that is not live is said, not silent
+                if REF_RX.fullmatch(t) is None and LOOSE_REF_RX.fullmatch(t):
+                    self.statusBar().showMessage(f"Stored as text — only 3-part {{a.b.c}} refs are live.", 6000)
+                    LOG.info("ref", detail=f"typed {t} stored as text — not a live-ref shape")
             w.editingFinished.connect(done)
             w = holder
         self.fields.setItemWidget(row, 1, w)
@@ -606,6 +762,7 @@ class Main(QMainWindow):
         self.goto = (target, name)
         self.refresh()
     def delete_field(self):
+        self.commit()                      # 0.9.1 (D2)
         if self.on_assets(): return self.assets_only("Delete field")
         ref = self.selected()
         if not ref: return
@@ -648,11 +805,13 @@ class Main(QMainWindow):
             while suggest in box: suggest = self.key()[-1] + "_copy" + str(n); n += 1
             self.insert(self.key()[:-1], copy.deepcopy(lookup(self.doc().data, self.key())), suggest)
     def delete(self):
+        self.commit()                      # 0.9.1 (D2)
         if self.on_assets(): return self.assets_only("Delete")
         path = self.key()
         if not path or QMessageBox.question(self, "Delete", f"Delete {path[-1]} and everything in it? Other entries that use this ID are not updated.") != QMessageBox.Yes: return
         d = self.doc(); d.remember(); del lookup(d.data, path[:-1])[path[-1]]; self.fill_list()
     def undo(self):
+        self.commit()                      # 0.9.1 (D2): flush a pending edit first
         if self.on_assets():
             trio = self.asset_docs()
             d = self.last_asset_doc
@@ -667,6 +826,7 @@ class Main(QMainWindow):
             d.redo.append(copy.deepcopy(d.data)); d.data = d.undo.pop(); self.fill_list()
 
     def redo(self):
+        self.commit()                      # 0.9.1 (D2)
         if self.on_assets():
             trio = self.asset_docs()
             d = self.last_asset_doc
@@ -706,6 +866,8 @@ class Main(QMainWindow):
         entry = doc.data[group_name].get(key)
         if entry is None:
             return QMessageBox.warning(self, "Replace file", f"{key} has no manifest row.")
+        if not isinstance(entry, dict):
+            return QMessageBox.warning(self, "Replace file", f"{key}'s manifest row is not a mapping.")
         fmt = display(entry.get("format", ""))
         root = self.repo_root()
         cur = root / str(entry.get("file", ""))
@@ -714,7 +876,8 @@ class Main(QMainWindow):
         start = str(cur.parent) if cur.is_file() else str(root)
         path, _ = QFileDialog.getOpenFileName(self, f"Replace {key} — pick the new {fmt.upper()}", start, flt)
         if not path: return
-        data = Path(path).read_bytes()
+        data = self.read_picked(path, "Not replaced")
+        if data is None: return
         if group_name == "sprites":
             wh = png_wh(data)
             if wh is None:
@@ -726,7 +889,13 @@ class Main(QMainWindow):
                     f"That file's bytes are not a readable .{fmt} — nothing was changed.")
             wh = None
         dest_rel = self.asset_dest(kind, key, fmt, spr)
-        old, new = int(entry.get("size", 0) or 0), len(data)
+        dest = root / dest_rel
+        if Path(path).resolve() == dest.resolve():   # 0.9.1 (C4): the same-file pick is a no-op, not a crash
+            return QMessageBox.information(self, "Replace file",
+                f"That is already the file behind {key} — nothing to change.")
+        raw_old = entry.get("size", 0)
+        old = raw_old if isinstance(raw_old, int) and not isinstance(raw_old, bool) else 0
+        new = len(data)
         size_note = f"  ·  {wh[0]}×{wh[1]} px" if wh else ""
         warn = ("\n\nHeads-up: that is a big file for the pack — the game embeds "
                 "it as base64." if new > 4 * old or new > 262144 else "")
@@ -737,14 +906,40 @@ class Main(QMainWindow):
                 f"The key never changes — Save all (Ctrl+S), then Build (Ctrl+B)."
                 ) != QMessageBox.Yes:
             return
-        dest = root / dest_rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(path, dest)
+        if self.copy_asset(path, dest) is False: return
         doc.remember(); self.last_asset_doc = doc
         entry["file"] = SingleQuotedScalarString(dest_rel)
         entry["size"] = new
         self.fill_assets(select=key); self.title()
         self.statusBar().showMessage(f"Replaced {key} — Save all (Ctrl+S), then Build (Ctrl+B).", 8000)
+        LOG.info("replace", file=key, detail=f"{new:,} bytes -> {dest_rel}")
+
+    def read_picked(self, path, what):
+        """0.9.1 (C4): reading the picked file can fail (locked, vanished) —
+        a clear refusal instead of an unhandled exception."""
+        try:
+            return Path(path).read_bytes()
+        except OSError as e:
+            QMessageBox.warning(self, what, f"The picked file could not be read: {e}")
+            LOG.error("read", file=Path(path).name, detail=str(e))
+            return None
+
+    def copy_asset(self, src, dest):
+        """0.9.1 (C4): the copy behind Replace/Add. Returns True on success,
+        None when the pick is already the destination (nothing to copy),
+        False on a filesystem error (refused, nothing changed, logged)."""
+        dest = Path(dest)
+        if Path(src).resolve() == dest.resolve():
+            return None
+        try:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest)
+        except (OSError, shutil.SameFileError) as e:
+            QMessageBox.warning(self, "Not saved",
+                f"The file could not be copied: {e}\nNothing was changed.")
+            LOG.error("copy", file=dest.name, detail=str(e))
+            return False
+        return True
 
     def ok_new_key(self, name, doc, group_name, spr=None):
         """The build's own name rules, checked before anything is written:
@@ -796,9 +991,14 @@ class Main(QMainWindow):
             have = int(meta.get("frames", 0) or 0)
             nxt = first + have
             key = f"{fam}_{nxt}" if clip == "flick" else f"{fam}_{clip}_{nxt}"
+            if key in gfx.data["sprites"]:    # 0.9.1 (D1): never silently overwrite a row
+                return QMessageBox.warning(self, "Not added",
+                    f"{key} already exists in graphics.yaml — the clip's first/frames no longer "
+                    f"match its rows. Nothing was added; fix the clip's numbers on the Sprites tab first.")
             path, _ = QFileDialog.getOpenFileName(self, f"Add {key} — pick the PNG", str(root), "PNG image (*.png)")
             if not path: return
-            data = Path(path).read_bytes()
+            data = self.read_picked(path, "Not added")
+            if data is None: return
             wh = png_wh(data)
             if wh is None:
                 return QMessageBox.warning(self, "Not added",
@@ -810,8 +1010,7 @@ class Main(QMainWindow):
                     f"sprites.yaml: {fam} {clip} frames {have} → {have + 1}\n\n"
                     f"Save all (Ctrl+S), then Build (Ctrl+B)."
                     ) != QMessageBox.Yes: return
-            (root / dest_rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, root / dest_rel)
+            if self.copy_asset(path, root / dest_rel) is False: return
             gfx.remember(); spr.remember(); self.last_asset_doc = gfx
             gfx.data["sprites"][key] = new_row({"file": SingleQuotedScalarString(dest_rel),
                                                 "size": len(data), "format": SingleQuotedScalarString("png")})
@@ -823,7 +1022,8 @@ class Main(QMainWindow):
             if not ok or not self.ok_new_key(name, gfx, "sprites", spr): return
             path, _ = QFileDialog.getOpenFileName(self, f"Add {name} — pick the PNG", str(root), "PNG image (*.png)")
             if not path: return
-            data = Path(path).read_bytes()
+            data = self.read_picked(path, "Not added")
+            if data is None: return
             wh = png_wh(data)
             if wh is None:
                 return QMessageBox.warning(self, "Not added",
@@ -835,8 +1035,7 @@ class Main(QMainWindow):
                     f"graphics.yaml gains the key; sprites.yaml declares the static.\n\n"
                     f"Save all (Ctrl+S), then Build (Ctrl+B)."
                     ) != QMessageBox.Yes: return
-            (root / dest_rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, root / dest_rel)
+            if self.copy_asset(path, root / dest_rel) is False: return
             gfx.remember(); spr.remember(); self.last_asset_doc = gfx
             gfx.data["sprites"][name] = new_row({"file": SingleQuotedScalarString(dest_rel),
                                                  "size": len(data), "format": SingleQuotedScalarString("png")})
@@ -851,7 +1050,8 @@ class Main(QMainWindow):
             path, _ = QFileDialog.getOpenFileName(self, f"Add {name} — pick the audio", str(root),
                                                   "Audio (*.ogg *.wav)")
             if not path: return
-            data = Path(path).read_bytes()
+            data = self.read_picked(path, "Not added")
+            if data is None: return
             fmt = audio_fmt(data)
             if fmt is None:
                 return QMessageBox.warning(self, "Not added",
@@ -864,8 +1064,7 @@ class Main(QMainWindow):
                     f"only where its code asks for it by key — a new die_<chassis>\n"
                     f"cue, for example, needs the matching mobs.yaml chassis."
                     ) != QMessageBox.Yes: return
-            (root / dest_rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, root / dest_rel)
+            if self.copy_asset(path, root / dest_rel) is False: return
             aud.remember(); self.last_asset_doc = aud
             aud.data["audio"][name] = new_row({"file": SingleQuotedScalarString(dest_rel),
                                                "size": len(data),
@@ -1016,6 +1215,9 @@ class Main(QMainWindow):
         return dlg, widgets
 
     def project(self):
+        if getattr(self, "profile", None) is None:   # 0.9.1: no folder open is a message, not a crash
+            return QMessageBox.information(self, "Project",
+                "Open a folder first — Project settings are per folder.")
         dlg, w = self.project_ui()
         if dlg.exec() != QDialog.Accepted: return
         p = self.profile
@@ -1053,15 +1255,28 @@ class Main(QMainWindow):
         self.proc.readyReadStandardError.connect(lambda: self.out.appendPlainText(
             bytes(self.proc.readAllStandardError()).decode("utf-8", "replace").rstrip("\n")))
         self.proc.finished.connect(self.built)
+        self.proc.errorOccurred.connect(self.build_failed_to_start)   # 0.9.1 (C2)
         self.proc.start(args[0], args[1:])
         self.statusBar().showMessage("Building…")
+    def build_failed_to_start(self, err):
+        """0.9.1 (C2): QProcess could not run the command at all (a bad
+        executable or interpreter) — say so, clean up, log; the Build button
+        stays usable instead of dying until restart."""
+        if self.proc is None: return
+        self.proc.deleteLater(); self.proc = None
+        note = f"The build command could not start (error {err}). Check the Project build command."
+        self.out.appendPlainText(note)
+        self.statusBar().showMessage("Build failed to start — see the output panel.", 8000)
+        LOG.error("build", detail=note)
     def built(self, code, _status):
+        if self.proc is None: return        # 0.9.1 (C2): errorOccurred already handled it
         self.proc.deleteLater(); self.proc = None
         out = self.out.toPlainText()
         if code == 0:
             self.statusBar().showMessage("Build OK — the game is updated. Press Play.", 8000)
         else:
             self.statusBar().showMessage("Build failed — see the output panel.", 8000)
+            LOG.error("build", detail=f"exit {code}\n{out[-4000:]}")   # 0.9.1: build failures are logged
             m = re.search(r"([A-Za-z0-9_ .\-\/]+\.ya?ml)[^\n]*?line (\d+)", out)
             if not m:
                 m = re.search(r"([A-Za-z0-9_ .\-\/]+\.ya?ml)", out)
@@ -1123,16 +1338,25 @@ class Main(QMainWindow):
             for d in dirty:
                 if d.disk is not None and d.path.read_bytes() != d.disk:
                     raise OSError(f"{d.path.name} changed outside GameForge. Nothing was saved; reload first.")
+                if d.disk is None and d.path.exists():    # 0.9.1: a new file's name may be taken meanwhile
+                    raise OSError(f"{d.path.name} was created by another program after GameForge "
+                                  f"made it. Nothing was saved; reload to see it.")
             self.backup()
             for d in dirty:
                 text = dump(d.data); temp = d.path.with_suffix(".tmp")
                 temp.write_text(text, encoding="utf-8", newline="\n"); temp.replace(d.path)
                 d.clean, d.disk = text, d.path.read_bytes()
             self.statusBar().showMessage(f"Saved {len(dirty)} file(s). Backup made first.", 5000)
+            LOG.info("save", detail=f"{len(dirty)} file(s)")
         except OSError as e:
             QMessageBox.critical(self, "Save failed", str(e))
+            LOG.error("save", detail=str(e))
+            for d in dirty:                    # 0.9.1 (W1): never leave a stray .tmp in the game folder
+                try: d.path.with_suffix(".tmp").unlink(missing_ok=True)
+                except OSError: pass
         self.title()
     def restore(self):
+        self.commit()                      # 0.9.2 (D2): never drop a typed-but-uncommitted edit
         if not self.folder or not self.discard_ok(): return
         src = QFileDialog.getExistingDirectory(self, "Choose a backup to restore", str(BACKUPS))
         if not src: return
@@ -1143,9 +1367,77 @@ class Main(QMainWindow):
         for p in found: shutil.copy2(p, self.folder / p.name)
         self.load(self.folder)
 
+    def debug(self):
+        """0.9.1: F12 / Debug — the live log window (non-modal; the log files
+        are never touched from here)."""
+        if self.debug_win is None:
+            self.debug_win = DebugWindow(self)
+        self.debug_win.show(); self.debug_win.raise_(); self.debug_win.activateWindow()
+
+class DebugWindow(QDialog):
+    """The live log viewer: versions and the open folder at the top, the
+    records filtered by level, Copy report / Open log folder / Clear view
+    (the display only — the files stay)."""
+    def __init__(self, main):
+        super().__init__(main)
+        self.main = main
+        self.setWindowTitle("GameForge debug"); self.resize(780, 500)
+        self.cleared = 0
+        v = QVBoxLayout(self)
+        ryv = "?"
+        try:
+            import ruamel.yaml as _ry
+            ryv = getattr(_ry, "__version__", "") or ".".join(map(str, getattr(_ry, "version_info", tuple()) or ()))
+        except Exception:
+            pass
+        self.head = QLabel(f"GameForge {APP_VERSION}  ·  Python {platform.python_version()}  ·  "
+                           f"PySide6 {PySide6.__version__}  ·  ruamel.yaml {ryv}")
+        self.head.setWordWrap(True); v.addWidget(self.head)
+        self.folder_lab = QLabel(""); self.folder_lab.setWordWrap(True); v.addWidget(self.folder_lab)
+        row = QWidget(); h = QHBoxLayout(row); h.setContentsMargins(0, 0, 0, 0)
+        self.box_i = QCheckBox("Info"); self.box_w = QCheckBox("Warning"); self.box_e = QCheckBox("Error")
+        for b in (self.box_i, self.box_w, self.box_e):
+            b.setChecked(True); b.toggled.connect(self.refresh); h.addWidget(b)
+        h.addStretch(1)
+        for cap, fn in (("Copy report", self.copy_report), ("Open log folder", self.open_logs),
+                        ("Clear view", self.clear_view)):
+            b = QPushButton(cap); b.clicked.connect(fn); h.addWidget(b)
+        v.addWidget(row)
+        self.view = QPlainTextEdit(readOnly=True); v.addWidget(self.view, 1)
+        self.timer = QTimer(self); self.timer.setInterval(1000); self.timer.timeout.connect(self.refresh)
+    def showEvent(self, e):
+        self.refresh(); self.timer.start(); super().showEvent(e)
+    def closeEvent(self, e):
+        self.timer.stop(); super().closeEvent(e)
+    def levels(self):
+        return [lv for lv, b in (("INFO", self.box_i), ("WARNING", self.box_w), ("ERROR", self.box_e)) if b.isChecked()]
+    def visible(self):
+        keep = set(self.levels())
+        return [text for lv, text in LOG.buf[self.cleared:] if lv in keep]
+    def refresh(self):
+        self.folder_lab.setText(f"Open folder: {self.main.folder or 'none'}   ·   Log folder: {LOG.folder}")
+        self.view.setPlainText("\n".join(self.visible()))
+        sb = self.view.verticalScrollBar(); sb.setValue(sb.maximum())
+    def copy_report(self):
+        QApplication.clipboard().setText(self.head.text() + "\n" + self.folder_lab.text() + "\n\n" + "\n".join(self.visible()))
+        self.main.statusBar().showMessage("Debug report copied.", 3000)
+    def open_logs(self):
+        try:
+            LOG.folder.mkdir(parents=True, exist_ok=True)
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(LOG.folder)))
+        except OSError:
+            self.main.statusBar().showMessage("The log folder could not be opened.", 5000)
+    def clear_view(self):
+        self.cleared = len(LOG.buf); self.refresh()
+
 if __name__ == "__main__":
     app = QApplication(sys.argv); win = Main(); win.show()
+    install_error_hooks(win)          # 0.9.1: unhandled errors, thread errors and Qt warnings are captured
     start = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    if start is not None and not start.is_dir():   # 0.9.1 (C3): a bad CLI path is a message, not a crash
+        QMessageBox.warning(win, "GameForge", f"{sys.argv[1]} is not a folder — opening without one.")
+        LOG.warning("open", file=str(start), detail="startup folder missing; opened with none")
+        start = None
     if start is None and CONFIG.is_file():
         try:
             last = Path(CONFIG.read_text(encoding="utf-8").strip())
