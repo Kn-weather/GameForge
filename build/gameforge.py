@@ -42,6 +42,12 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      home with the outputs where the tree map has always put them, and
      every doc follows the new layout. No editor feature changed; saves,
      profiles and backups are untouched.
+0.9.5 (C0, plan v3): the close-out of plan v2 — the README's game-repo
+     snapshot path is corrected (tools/GameForge/), the E2 section
+     classification is updated with the owner's ruling and stands as the
+     approved record (08.3 relabels Mixed; the five borderline labels are
+     accepted), and the tree map follows the repo's new docs files. No
+     editor code changed.
 """
 
 import sys

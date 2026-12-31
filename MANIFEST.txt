@@ -1,0 +1,33 @@
+GameForge 0.9.5 — phase C0 (plan v3) — the close-out of plan v2
+Base commit: 7f0c48ff1bda753165e7c4d02abc0c70352f6432  ("v0.9.4 plans closed", 2026-12-31)
+Zip: gameforge-c0-0.9.5.zip — no editor feature or behavior change; no data
+     format, profile or backup change.
+
+FILES (extract over the GameForge repo root; no wrapper folder):
+  README.md                                  CHANGED  the two-repo snapshot path fixed (tools/GameForge/); 0.9.5 sentence; suite line
+  CHANGELOG.md                               CHANGED  the 0.9.5 entry (C0)
+  version.txt                                CHANGED  v0.9.5
+  build/gameforge_core.py                    CHANGED  APP_VERSION 0.9.4 -> 0.9.5
+  build/gameforge.py                         CHANGED  docstring history line for 0.9.5
+  docs/GameForge_E2_Section_Classification.docx  CHANGED  THE APPROVED E2 RECORD — the owner's ruling applied
+                                                      (08.3 Game->Mixed; the five borderline labels accepted;
+                                                      [SEC-16] first to copy; final counts 5 engine / 14 game /
+                                                      24 mixed; plan v3 rulings recorded)
+  docs/Repo Tree Table Of Contents.txt       CHANGED  +3 docs rows (plan v3, the v2 archive, the E2 record),
+                                                      +the 0.9.5 patch-notes row, version stamps
+  docs/Patch Notes/v0.9.5_PATCH_NOTES.md     NEW      the release notes + the owner's Windows run sheet
+  DELETE.txt                                 THIS     delete build/pytest.ini on push (the skipped 0.9.4 retirement)
+  MANIFEST.txt                               THIS     this file
+
+TEST RESULTS (headless Linux — Debian 13, Python 3.12.16, PySide6 6.12.1,
+ruamel.yaml 0.19.1, pytest 9.0.2):
+  On the C0 tree, from the repo root:          52 passed (47 core + 5 real-data via
+                                               GF_RT_SETTINGS pointing at a copy of
+                                               the Rogue Tyrants settings/). Without
+                                               the settings copy: 47 pass, 5 skip
+                                               with the reason. The suite is green
+                                               without a Rogue Tyrants copy (the
+                                               standing G1-onward gate).
+  .exe build (build\build_exe.bat) + Windows
+  manual check:                                NOT VERIFIED — the owner's C0 steps;
+                                               the run sheet is in the patch notes.
