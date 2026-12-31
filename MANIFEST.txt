@@ -1,33 +1,46 @@
-GameForge 0.9.5 — phase C0 (plan v3) — the close-out of plan v2
-Base commit: 7f0c48ff1bda753165e7c4d02abc0c70352f6432  ("v0.9.4 plans closed", 2026-12-31)
-Zip: gameforge-c0-0.9.5.zip — no editor feature or behavior change; no data
-     format, profile or backup change.
+GameForge 0.9.6 — the New game wizard + the AI Game Maker
+Base commit: 634c1d0792e2f564c81a1f962ba0878992ceaa9f  ("v0.9.5", 2026-12-31)
+Zip: gameforge-newgame-0.9.6.zip — plan v3's new-project / AI-flow slice
+     (G3's button + G4's AI flow in their pre-engine form, pulled forward at
+     the owner's direction; the shared engine template remains G2's work).
+     No existing feature, data format, profile or backup changed.
 
 FILES (extract over the GameForge repo root; no wrapper folder):
-  README.md                                  CHANGED  the two-repo snapshot path fixed (tools/GameForge/); 0.9.5 sentence; suite line
-  CHANGELOG.md                               CHANGED  the 0.9.5 entry (C0)
-  version.txt                                CHANGED  v0.9.5
-  build/gameforge_core.py                    CHANGED  APP_VERSION 0.9.4 -> 0.9.5
-  build/gameforge.py                         CHANGED  docstring history line for 0.9.5
-  docs/GameForge_E2_Section_Classification.docx  CHANGED  THE APPROVED E2 RECORD — the owner's ruling applied
-                                                      (08.3 Game->Mixed; the five borderline labels accepted;
-                                                      [SEC-16] first to copy; final counts 5 engine / 14 game /
-                                                      24 mixed; plan v3 rulings recorded)
-  docs/Repo Tree Table Of Contents.txt       CHANGED  +3 docs rows (plan v3, the v2 archive, the E2 record),
-                                                      +the 0.9.5 patch-notes row, version stamps
-  docs/Patch Notes/v0.9.5_PATCH_NOTES.md     NEW      the release notes + the owner's Windows run sheet
-  DELETE.txt                                 THIS     delete build/pytest.ini on push (the skipped 0.9.4 retirement)
-  MANIFEST.txt                               THIS     this file
+  build/gameforge_newgame.py              NEW     the module: the question bank
+                                                   (single source of truth), the pure
+                                                   builders (GAME_DESIGN.md,
+                                                   AI_CREATE_GAME.md, create_project),
+                                                   the wizard and NewGameMixin
+  build/gameforge_window.py               CHANGED the toolbar gains New game…; Main
+                                                   assembles the fourth mixin
+  build/gameforge.py                      CHANGED the 0.9.6 history line; re-exports
+                                                   the new public API; a docstring
+                                                   backslash escape is silenced
+  build/gameforge_core.py                 CHANGED APP_VERSION 0.9.5 -> 0.9.6
+  tests/test_newgame.py                   NEW     16 checks: bank integrity (+ the
+                                                   no-emoji house rule), both document
+                                                   builders, genre-following, project
+                                                   layout + dialect quoting,
+                                                   existing-folder refusal, wizard
+                                                   collect/genre-rebuild/required
+                                                   gating, cancelled + full flows,
+                                                   the copy/open dialog
+  README.md                               CHANGED the New game section + the 0.9.6 line
+  CHANGELOG.md                            CHANGED the 0.9.6 entry
+  version.txt                             CHANGED v0.9.6
+  docs/Repo Tree Table Of Contents.txt    CHANGED +module row, +test row, +patch-notes
+                                                   row; version stamps refreshed
+  docs/Patch Notes/v0.9.6_PATCH_NOTES.md  NEW     the release notes + owner run sheet
+  MANIFEST.txt                            THIS    this file
+Nothing to delete this time (the 0.9.5 push applied build/pytest.ini's removal).
 
 TEST RESULTS (headless Linux — Debian 13, Python 3.12.16, PySide6 6.12.1,
 ruamel.yaml 0.19.1, pytest 9.0.2):
-  On the C0 tree, from the repo root:          52 passed (47 core + 5 real-data via
-                                               GF_RT_SETTINGS pointing at a copy of
-                                               the Rogue Tyrants settings/). Without
-                                               the settings copy: 47 pass, 5 skip
-                                               with the reason. The suite is green
-                                               without a Rogue Tyrants copy (the
-                                               standing G1-onward gate).
-  .exe build (build\build_exe.bat) + Windows
-  manual check:                                NOT VERIFIED — the owner's C0 steps;
-                                               the run sheet is in the patch notes.
+  Without a Rogue Tyrants copy (the plan v3 gate):   63 passed, 5 skipped.
+  With GF_RT_SETTINGS at a copy of the game's
+  settings/ (11 files round-trip byte-for-byte):     68 passed.
+  Plus a real end-to-end outside pytest: the wizard driven like a user, the
+  project created, both documents inspected (genre section present, default
+  markers correct, every contract marker in the brief).
+  .exe build (build\build_exe.bat) + Windows manual check: NOT VERIFIED —
+  the owner's steps are in the patch notes.

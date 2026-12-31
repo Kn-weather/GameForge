@@ -37,7 +37,7 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      gameforge_editor (the YAML tabs), gameforge_build (Project / Build /
      Play) and gameforge_window (the Main window that assembles them).
 0.9.4 (repo repair): the folder reorganization is made to work — the
-     source lives in build/ (`py build\gameforge.py docs\sample`), the
+     source lives in build/ (`py build\\gameforge.py docs\\sample`), the
      test suite bootstraps from there, build_exe.bat builds from its new
      home with the outputs where the tree map has always put them, and
      every doc follows the new layout. No editor feature changed; saves,
@@ -48,6 +48,18 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      approved record (08.3 relabels Mixed; the five borderline labels are
      accepted), and the tree map follows the repo's new docs files. No
      editor code changed.
+0.9.6 (plan v3, the new-project / AI-flow slice, pulled forward at the
+     owner's direction): the New game wizard and the AI Game Maker. The
+     wizard interviews the owner (staged, genre-conditional, every question
+     defaulted — about two minutes), then creates the plan-v3 project
+     layout (settings/, game/, engine/ reserved, assets_src/) and writes
+     two generated documents: GAME_DESIGN.md (the interview record — the
+     reference for every future update session) and AI_CREATE_GAME.md (the
+     exported brief: the design, the mandatory GameForge compatibility
+     rules, the universal quality standards, the project structure and the
+     acceptance tests — handed to any AI coding assistant to build the
+     game). The question bank in gameforge_newgame.py is the single source
+     of truth both documents are generated from.
 """
 
 import sys
@@ -64,6 +76,8 @@ from gameforge_editor import Combo
 from gameforge_assets import (ASSET_KEY_RX, PNG_SIG, audio_fmt, clip_map,
                               family_of, frame_keys, new_row, png_wh)
 from gameforge_window import Main
+from gameforge_newgame import (QUESTIONS, STAGES, GENRE_STAGES, NewGameWizard,
+                               build_design_md, build_prompt_md, create_project)
 
 __all__ = ["APP_VERSION", "HOME", "BACKUPS", "CONFIG", "PROFILES", "LOGS",
            "Log", "LOG", "install_error_hooks", "REF_RX", "MARK_RX",
@@ -71,7 +85,9 @@ __all__ = ["APP_VERSION", "HOME", "BACKUPS", "CONFIG", "PROFILES", "LOGS",
            "display", "dump", "convert", "blank", "used", "label_of",
            "PNG_SIG", "ASSET_KEY_RX", "png_wh", "audio_fmt", "family_of",
            "clip_map", "frame_keys", "new_row", "Combo", "is_group", "lookup",
-           "Doc", "Profile", "Main", "DebugWindow", "yaml"]
+           "Doc", "Profile", "Main", "DebugWindow", "yaml",
+           "QUESTIONS", "STAGES", "GENRE_STAGES", "NewGameWizard",
+           "build_design_md", "build_prompt_md", "create_project"]
 
 
 def main():

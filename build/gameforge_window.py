@@ -2,8 +2,8 @@
 the entry list and field tree in their splitter, the build-output dock, and
 the window-level concerns: the title, the discard-unsaved-changes guard and
 the Debug window (F12). Main assembles the editor: EditorMixin (the YAML
-tabs), AssetsMixin (the Assets page) and BuildMixin (Project / Build /
-Play)."""
+tabs), AssetsMixin (the Assets page), BuildMixin (Project / Build / Play)
+and NewGameMixin (0.9.6: the New game wizard + the AI Game Maker)."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (QDockWidget, QLineEdit, QMainWindow,
@@ -13,9 +13,10 @@ from gameforge_log import DebugWindow
 from gameforge_editor import EditorMixin
 from gameforge_assets import AssetsMixin
 from gameforge_build import BuildMixin
+from gameforge_newgame import NewGameMixin
 
 
-class Main(EditorMixin, AssetsMixin, BuildMixin, QMainWindow):
+class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, QMainWindow):
     """The GameForge window: one tab per file, one entry per top-level key,
     the Assets tab when the game's manifests are present."""
 
@@ -39,7 +40,7 @@ class Main(EditorMixin, AssetsMixin, BuildMixin, QMainWindow):
         for label, fn, key in [("Replace file…", self.replace_file, ""), ("Add new key…", self.add_asset_key, "")]:
             a = bar.addAction(label, fn); a.setShortcut(QKeySequence(key))
         bar.addSeparator()
-        for label, fn, key in [("Project", self.project, ""), ("Build", self.build, "Ctrl+B"), ("Play", self.play, "Ctrl+P")]:
+        for label, fn, key in [("New game…", self.new_game, ""), ("Project", self.project, ""), ("Build", self.build, "Ctrl+B"), ("Play", self.play, "Ctrl+P")]:
             a = bar.addAction(label, fn); a.setShortcut(QKeySequence(key))
         bar.addSeparator()
         for label, fn, key in [("Restore backup", self.restore, ""), ("Reload", self.reload, "F5"),

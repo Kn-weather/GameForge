@@ -1,0 +1,701 @@
+"""The New Game wizard + the AI Game Maker (0.9.6, plan v3's new-project /
+AI-flow slice pulled forward at the owner's direction).
+
+Three pieces:
+
+* the QUESTION BANK — the interview as data (staged, genre-conditional,
+  every question carrying a sensible default so a whole brief takes about
+  two minutes). The bank is the single source of truth: GAME_DESIGN.md and
+  AI_CREATE_GAME.md are both generated from it, so the docs can never
+  disagree with the questions the wizard asked.
+* the pure builders — build_design_md() / build_prompt_md() /
+  create_project(): no Qt, fully testable headless. They write the two
+  markdown files the AI ecosystem runs on:
+      GAME_DESIGN.md      the interview record — the reference for every
+                          future update session (answers marked when the
+                          default was accepted)
+      AI_CREATE_GAME.md   the export — the complete, self-contained brief
+                          handed to any AI coding assistant: the design,
+                          the mandatory GameForge compatibility rules, the
+                          universal quality standards, the project
+                          structure and the acceptance tests
+* the Qt layer — NewGameWizard (QWizard pages over the bank) and
+  NewGameMixin (the toolbar action: run the wizard, create the project,
+  log it, offer copy-prompt / open-folder). The wizard is drivable without
+  exec() so the suite tests it headless.
+
+The folder the wizard creates is plan v3's new-project layout with engine/
+reserved (the shared engine lands in G2; nothing writes there yet).
+"""
+import datetime
+from pathlib import Path
+
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFileDialog,
+                               QFormLayout, QHBoxLayout, QLabel, QLineEdit,
+                               QMessageBox, QPushButton, QScrollArea,
+                               QTextEdit, QVBoxLayout, QWidget, QWizard,
+                               QWizardPage)
+
+from gameforge_core import APP_VERSION
+from gameforge_log import LOG
+
+WIZARD_VERSION = "1"
+
+# ═════════════════════════════ the question bank ══════════════════════════
+# A question: id, stage, prompt, type (choice|text), options, default,
+# placeholder (text), help, editable (choice — user may type their own),
+# required (Next waits for an answer). Stages in wizard order; the
+# genre-conditional stages appear only when the genre selects them.
+
+STAGES = [
+    ("discovery", "Discovery — the concept"),
+    ("design", "Gameplay design"),
+    ("technical", "Technical choices"),
+]
+GENRE_STAGES = [
+    ("idle", "Idle / clicker specifics"),
+    ("roguelite", "Roguelite specifics"),
+    ("rpg", "RPG specifics"),
+    ("platformer", "Platformer specifics"),
+    ("strategy", "Strategy specifics"),
+    ("puzzle", "Puzzle specifics"),
+    ("sim", "Simulation specifics"),
+]
+GENRE_TO_STAGE = {
+    "Idle / clicker": "idle",
+    "Roguelite / roguelike": "roguelite",
+    "RPG / adventure": "rpg",
+    "Platformer": "platformer",
+    "Strategy / tower defense": "strategy",
+    "Puzzle / arcade": "puzzle",
+    "Simulation / management": "sim",
+    "Custom concept": None,
+}
+
+QUESTIONS = [
+    # ── discovery ──────────────────────────────────────────────────────────
+    dict(id="genre", stage="discovery", type="choice", prompt="What type of game is it?",
+         options=list(GENRE_TO_STAGE), default="Idle / clicker",
+         help="The GameForge engine template (phase G2) is clicker-first. Other genres work — the AI just writes more of the code itself."),
+    dict(id="loop", stage="discovery", type="text", prompt="What is the main thing the player does?",
+         default="", required=True,
+         placeholder="e.g. click rocks to mine gold, buy upgrades that mine faster"),
+    dict(id="inspiration", stage="discovery", type="text", prompt="Which games inspire it? (1-3)",
+         default="", placeholder="mechanics and feel you want — never their assets"),
+    dict(id="perspective", stage="discovery", type="choice", prompt="What is the game's perspective?",
+         options=["2D side view", "2D top-down", "Primarily UI-based", "Text-based", "Isometric", "Mixed"],
+         default="2D side view",
+         help="HTML5 canvas or DOM UI. 3D is out of scope for the GameForge engine."),
+    dict(id="platform", stage="discovery", type="choice", prompt="Which side comes first?",
+         options=["Mobile and desktop equally", "Mobile-first", "Desktop-first"],
+         default="Mobile and desktop equally",
+         help="Every GameForge game is an HTML web app playable on both — this is emphasis, not a limitation."),
+    dict(id="theme", stage="discovery", type="choice", prompt="What is the theme?",
+         options=["Fantasy", "Science fiction", "Horror", "Medieval", "Modern",
+                  "Post-apocalyptic", "Cartoon", "Custom"],
+         default="Fantasy", editable=True),
+    dict(id="style", stage="discovery", type="choice", prompt="What visual style?",
+         options=["Pixel art", "Hand-drawn 2D", "Cartoon", "Minimalist", "Stylized fantasy", "Retro terminal"],
+         default="Pixel art", editable=True),
+    dict(id="scope", stage="discovery", type="choice", prompt="How big should the first version be?",
+         options=["Small vertical slice (recommended)", "Simple complete game",
+                  "Medium-sized game", "Large expandable project"],
+         default="Small vertical slice (recommended)",
+         help="A small, polished core loop beats a pile of half-built systems — later phases build on it."),
+    # ── gameplay design ────────────────────────────────────────────────────
+    dict(id="controls", stage="design", type="choice", prompt="How does the player control it?",
+         options=["Mouse / touch", "Keyboard", "Mouse + keyboard", "Mixed"], default="Mouse / touch"),
+    dict(id="mechanics", stage="design", type="text", prompt="The core mechanics (a short list)",
+         default="", placeholder="e.g. click to mine, upgrades, a boss rock every few minutes"),
+    dict(id="win", stage="design", type="text", prompt="Win condition (if any)",
+         default="", placeholder="e.g. mine the legendary core — or none (endless)"),
+    dict(id="lose", stage="design", type="text", prompt="Lose condition (if any)",
+         default="", placeholder="e.g. none, or the boss timer runs out"),
+    dict(id="world", stage="design", type="choice", prompt="How is the world laid out?",
+         options=["Single screen", "Level-based", "Endless / infinite", "Open exploration"], default="Single screen"),
+    dict(id="entities", stage="design", type="text", prompt="Enemies or NPCs?",
+         default="", placeholder="a short description — or 'none'"),
+    dict(id="economy", stage="design", type="text", prompt="Resources / currency",
+         default="", placeholder="e.g. gold + gems"),
+    dict(id="progression", stage="design", type="text", prompt="Upgrades / abilities / progression",
+         default="", placeholder="e.g. 5 pickaxe tiers, 3 autominers"),
+    dict(id="save", stage="design", type="choice", prompt="How is progress saved?",
+         options=["Browser localStorage", "No saving", "localStorage + file export/import"],
+         default="Browser localStorage"),
+    dict(id="story", stage="design", type="text", prompt="Is there a story?",
+         default="", placeholder="one sentence — or 'none'"),
+    dict(id="audio", stage="design", type="choice", prompt="Sound and music?",
+         options=["Sound effects + music", "Sound effects only", "Silent", "Let the AI decide"],
+         default="Sound effects + music"),
+    dict(id="difficulty", stage="design", type="choice", prompt="Difficulty?",
+         options=["Fixed difficulty curve", "Difficulty settings", "Player-adjustable"],
+         default="Fixed difficulty curve"),
+    dict(id="hook", stage="design", type="text", prompt="What makes this game different? (the hook)",
+         default="", placeholder="the one thing a player would tell a friend about"),
+    dict(id="first5", stage="design", type="text", prompt="What should the first five minutes feel like?",
+         default="", placeholder="the opening interaction, first challenge, first reward, first upgrade",
+         help="Arguably the most useful design answer — it sets the pacing the AI builds first."),
+    # ── idle / clicker ─────────────────────────────────────────────────────
+    dict(id="idle_source", stage="idle", type="choice", prompt="What generates resources?",
+         options=["Clicking + automatic per-second income", "Clicking only", "Automatic only"],
+         default="Clicking + automatic per-second income"),
+    dict(id="idle_offline", stage="idle", type="choice", prompt="Offline progress?",
+         options=["Yes — capped offline earnings", "No offline progress"], default="Yes — capped offline earnings"),
+    dict(id="idle_prestige", stage="idle", type="choice", prompt="Prestige / reset layer?",
+         options=["No prestige (keep it small)", "Prestige reset with a permanent bonus"],
+         default="No prestige (keep it small)"),
+    dict(id="idle_curves", stage="idle", type="choice", prompt="Upgrade cost curve?",
+         options=["Standard curve (~x1.15 cost per level)", "Steep curve (~x1.4)", "Let the AI tune"],
+         default="Standard curve (~x1.15 cost per level)"),
+    # ── roguelite ──────────────────────────────────────────────────────────
+    dict(id="rogue_resets", stage="roguelite", type="text", prompt="What resets between runs?",
+         default="", placeholder="e.g. upgrades and currency"),
+    dict(id="rogue_persists", stage="roguelite", type="text", prompt="What persists between runs?",
+         default="", placeholder="e.g. renown and unlocks"),
+    dict(id="rogue_procs", stage="roguelite", type="choice", prompt="Procedural content?",
+         options=["Light procedural variety", "Fully procedural", "Handcrafted levels"],
+         default="Light procedural variety"),
+    dict(id="rogue_upgrades", stage="roguelite", type="choice", prompt="Upgrade style?",
+         options=["Fixed upgrade list", "Randomized draft upgrades"], default="Fixed upgrade list"),
+    # ── rpg ────────────────────────────────────────────────────────────────
+    dict(id="rpg_attrs", stage="rpg", type="text", prompt="Character attributes?",
+         default="", placeholder="e.g. STR / DEX / CON / CHA — or 'none'"),
+    dict(id="rpg_combat", stage="rpg", type="choice", prompt="Combat style?",
+         options=["Real-time", "Turn-based"], default="Real-time"),
+    dict(id="rpg_inventory", stage="rpg", type="choice", prompt="Inventory?",
+         options=["No inventory", "Simple inventory"], default="No inventory"),
+    dict(id="rpg_quests", stage="rpg", type="choice", prompt="Quests?",
+         options=["No quests", "Simple quest goals"], default="No quests"),
+    # ── platformer ─────────────────────────────────────────────────────────
+    dict(id="plat_jump", stage="platformer", type="choice", prompt="How should jumping work?",
+         options=["Simple fixed jump", "Physics-based jumping"], default="Simple fixed jump"),
+    dict(id="plat_checkpoints", stage="platformer", type="choice", prompt="Checkpoints?",
+         options=["Level restart only", "Checkpoints"], default="Level restart only"),
+    dict(id="plat_combat", stage="platformer", type="choice", prompt="Combat?",
+         options=["No combat — reach the goal", "Stomp / avoid enemies"], default="No combat — reach the goal"),
+    # ── strategy / tower defense ───────────────────────────────────────────
+    dict(id="str_waves", stage="strategy", type="choice", prompt="Wave structure?",
+         options=["Endless waves", "Fixed levels"], default="Endless waves"),
+    dict(id="str_place", stage="strategy", type="choice", prompt="Placement?",
+         options=["Place units on fixed slots", "Free placement"], default="Place units on fixed slots"),
+    dict(id="str_econ", stage="strategy", type="text", prompt="The economy loop, in one sentence",
+         default="", placeholder="e.g. kill waves for gold, gold buys towers"),
+    # ── puzzle / arcade ────────────────────────────────────────────────────
+    dict(id="puz_objective", stage="puzzle", type="text", prompt="The puzzle objective",
+         default="", placeholder="e.g. match 3 rocks of the same ore"),
+    dict(id="puz_fail", stage="puzzle", type="choice", prompt="Failure mode?",
+         options=["Retry freely", "Timed / scored"], default="Retry freely"),
+    dict(id="puz_score", stage="puzzle", type="choice", prompt="Score?",
+         options=["No score", "Score + saved high score"], default="No score"),
+    # ── simulation / management ────────────────────────────────────────────
+    dict(id="sim_systems", stage="sim", type="text", prompt="The 2-3 systems the player manages",
+         default="", placeholder="e.g. miners, smelters, market prices"),
+    dict(id="sim_goal", stage="sim", type="text", prompt="The goal / end state",
+         default="", placeholder="e.g. ship 100 units of mithril — or endless"),
+    # ── technical ──────────────────────────────────────────────────────────
+    dict(id="gf_editable", stage="technical", type="choice", prompt="What should be editable through GameForge?",
+         options=["Everything stable (recommended)", "Numbers and balance only", "Minimal — code-first"],
+         default="Everything stable (recommended)",
+         help="The GameForge doctrine: every value you might tune belongs in settings YAML, not in code."),
+    dict(id="assets", stage="technical", type="choice", prompt="What art and sound exists today?",
+         options=["Placeholder art (the AI generates simple assets)", "I will add art later",
+                  "Mixed — placeholders now, real art later"],
+         default="Placeholder art (the AI generates simple assets)"),
+    dict(id="offline", stage="technical", type="choice", prompt="Offline behaviour?",
+         options=["Fully offline after load", "Online features later", "Online required"],
+         default="Fully offline after load"),
+    dict(id="creative", stage="technical", type="choice", prompt="How much creative control should the AI have?",
+         options=["Collaborative — suggest, wait for approval", "Strict — follow the spec exactly",
+                  "Creative autonomy — decide and explain"],
+         default="Collaborative — suggest, wait for approval",
+         help="Recommended: Collaborative. The AI helps with design but never redesigns without you."),
+    dict(id="testing", stage="technical", type="choice", prompt="How should the game be tested?",
+         options=["Automated checks + manual play (recommended)", "Manual play only", "Full release validation"],
+         default="Automated checks + manual play (recommended)"),
+]
+BY_ID = {q["id"]: q for q in QUESTIONS}
+
+
+def questions_of(stage):
+    return [q for q in QUESTIONS if q["stage"] == stage]
+
+
+def genre_stage_of(genre):
+    return GENRE_TO_STAGE.get(genre)
+
+
+# ═══════════════════════════ the pure builders ════════════════════════════
+
+def sanitize_name(name):
+    """A Windows-and-git-safe folder name from the game name."""
+    bad = '<>:"/\\|?*'
+    out = "".join(("-" if c in bad else c) for c in name.strip())
+    while "  " in out:
+        out = out.replace("  ", " ")
+    return out.strip(" .") or "my-game"
+
+
+def _sq(text):
+    """One value in the strict dialect: single-quoted, '' for a quote."""
+    return "'" + str(text).replace("'", "''") + "'"
+
+
+def _val(answers, qid):
+    v = answers.get(qid)
+    return (v[0] if isinstance(v, tuple) else v) or ""
+
+
+def _touched(answers, qid):
+    v = answers.get(qid)
+    return bool(v[1]) if isinstance(v, tuple) else False
+
+
+def _answer_cell(answers, q):
+    v = _val(answers, q["id"]).strip()
+    if not v:
+        return "*(not answered)*"
+    return v + (" *(default)*" if not _touched(answers, q["id"]) else "")
+
+
+def _meta_line(meta):
+    return (f"Created by the GameForge New Game wizard · {meta.get('date', '')} · "
+            f"GameForge {meta.get('gf', APP_VERSION)} (interview v{WIZARD_VERSION})")
+
+
+FIXED_STANDARDS = """- It is an HTML web app: downloadable and playable on mobile **and** desktop
+  browsers, responsive, working with touch and mouse.
+- The build is a single self-contained `index.html` (inline CSS/JS, embedded
+  assets) that runs from `file://` with no server and no network calls.
+- Icons come from game-icons.net (inline SVG) — **no emoji anywhere in the UI**.
+- Data over code: every stable value the owner might tune lives in
+  `settings/*.yaml`; code reads it. IDs are permanent save keys.
+- `index.html` is generated — it is never hand-edited, only rebuilt.
+- Progress saves per the design (localStorage), and a save survives reload.
+- Reporting is honest: anything not actually tested is marked NOT VERIFIED;
+  a test is never weakened or skipped to make something pass."""
+
+
+def build_design_md(answers, meta):
+    """GAME_DESIGN.md — the interview record: every question and answer, the
+    accepted defaults marked, the fixed standards listed. The reference every
+    future update session reads first."""
+    name = _val(answers, "name") or "Untitled game"
+    genre = _val(answers, "genre")
+    lines = [f"# {name} — Game Design Record", "",
+             _meta_line(meta), "",
+             "This record is the reference for every future update. An AI session changing",
+             "this game reads it (with `AI_CREATE_GAME.md`) first and does not contradict",
+             "it without the owner's approval. Answers marked *(default)* were accepted",
+             "from the wizard's suggestion rather than chosen.", ""]
+    stage_list = list(STAGES)
+    gs = genre_stage_of(genre)
+    if gs:
+        stage_list.insert(2, (gs, dict(GENRE_STAGES).get(gs, gs)))
+    for key, title in stage_list:
+        qs = questions_of(key)
+        if not qs:
+            continue
+        lines += [f"## {title}", "", "| Question | Answer |", "|---|---|"]
+        lines += [f"| {q['prompt']} | {_answer_cell(answers, q)} |" for q in qs]
+        lines.append("")
+    lines += ["## Fixed standards (every GameForge game — not asked)", "",
+              FIXED_STANDARDS, ""]
+    return "\n".join(lines)
+
+
+PROJECT_TREE = """```
+<game folder>/
+  project.yaml       the GameForge project file (name + build/play paths)
+  GAME_DESIGN.md     the interview record — this game's design reference
+  AI_CREATE_GAME.md  this brief
+  version.txt        the game's version stamp
+  CHANGELOG.md       the game's own changelog (you write the first entry)
+  engine/            RESERVED for GameForge's shared engine (phase G2) — do not write here
+  game/              this game's own code (JS modules the build inlines)
+  build.py           YOU write this: assembles game/ + settings/ + assets_src/ into index.html
+  settings/          the YAML data surface GameForge edits (you create these files)
+  assets_src/sprites/  sprite sources (PNG, snake_case names)
+  assets_src/audio/    audio sources (OGG/WAV)
+  index.html         GENERATED by build.py — never hand-edited
+```"""
+
+
+def build_prompt_md(answers, meta):
+    """AI_CREATE_GAME.md — the exported prompt: a complete, self-contained
+    brief for any AI coding assistant, generated from the interview."""
+    name = _val(answers, "name") or "Untitled game"
+    a = lambda qid: (_val(answers, qid).strip() or "*(not answered)*")
+    genre = _val(answers, "genre")
+    gs = genre_stage_of(genre)
+    lines = [f"# AI Game Maker brief — {name}", "",
+             _meta_line(meta), "",
+             "Hand this file to an AI coding assistant (Z.ai, Claude, Cursor, Copilot —",
+             "any of them). It contains everything the AI needs: the design brief, the",
+             "mandatory GameForge compatibility rules, the universal quality standards,",
+             "the project structure and the acceptance tests. The full interview record",
+             "lives beside this file in `GAME_DESIGN.md`.", "",
+             "## How the AI must work", "",
+             "1. Read this file and `GAME_DESIGN.md` completely, first.",
+             f"2. Creative control: **{a('creative')}**. In collaborative mode, propose a",
+             "   short plan (files to create, settings files, systems) and wait for the",
+             "   owner's approval before coding. In strict mode, follow this spec and ask",
+             "   only about gaps. In autonomous mode, decide and document every choice.",
+             "3. Build the smallest complete playable version first — the vertical slice",
+             "   the first-five-minutes answer describes. Verify GameForge compatibility",
+             "   before adding anything beyond it.",
+             "4. Use placeholder art where the design has none (simple PNGs or code-drawn",
+             "   shapes). Real art lands later through GameForge's Assets page.",
+             "5. Work the acceptance list at the end; write an honest report marking",
+             "   anything untested as NOT VERIFIED.",
+             "6. Never modify `engine/`, never modify GameForge itself, never hand-edit",
+             "   `index.html`.", "",
+             "## The design brief", "",
+             "### Concept", "",
+             f"- Genre: {a('genre')}",
+             f"- Core loop: {a('loop')}",
+             f"- Inspirations: {a('inspiration')}",
+             f"- Theme: {a('theme')} · Visual style: {a('style')}",
+             f"- Perspective: {a('perspective')} · Platform emphasis: {a('platform')}",
+             f"- First-version scope: {a('scope')}",
+             f"- The hook: {a('hook')}", "",
+             "### Gameplay", "",
+             f"- Controls: {a('controls')}",
+             f"- Core mechanics: {a('mechanics')}",
+             f"- World layout: {a('world')}",
+             f"- Enemies / NPCs: {a('entities')}",
+             f"- Resources / currency: {a('economy')}",
+             f"- Progression: {a('progression')}",
+             f"- Win condition: {a('win')} · Lose condition: {a('lose')}",
+             f"- Difficulty: {a('difficulty')}",
+             f"- Story: {a('story')}",
+             f"- Audio: {a('audio')}",
+             f"- The first five minutes: {a('first5')}", ""]
+    if gs:
+        lines += [f"### {dict(GENRE_STAGES).get(gs, gs)}", ""]
+        lines += [f"- {q['prompt']} {a(q['id'])}" for q in questions_of(gs)]
+        lines.append("")
+    lines += ["### Technical", "",
+              f"- Editable through GameForge: {a('gf_editable')}",
+              f"- Art and sound today: {a('assets')}",
+              f"- Offline behaviour: {a('offline')}",
+              f"- Saving: {a('save')}",
+              f"- Testing level: {a('testing')}", "",
+              "## Mandatory rules — GameForge compatibility", "",
+              "The generated game MUST be structured so GameForge can edit it:", "",
+              "1. **Data over code.** Names, numbers, rosters, curves, layout, theme —",
+              "   every stable value the owner might tune lives in `settings/*.yaml`;",
+              "   the game's code reads it at build time or runtime. If you catch",
+              "   yourself hardcoding a name, a number or a color, stop: it belongs in",
+              "   a YAML file.",
+              "2. **The YAML dialect** (GameForge's strict format, keep it exactly):",
+              "   block style; each file is named entries — the top-level keys are entity",
+              "   IDs; text values single-quoted (`'It''s'` for an apostrophe); numbers",
+              "   and booleans bare (`42`, `1.5`, `true`); a bare `{a.b.c}` value is a",
+              "   live cross-file reference (file `a`, entry `b`, field `c`).",
+              "3. **IDs are permanent save keys**: snake_case, chosen once, never",
+              "   renamed. Display names change freely.",
+              "4. **No executable code in YAML** — data only; the game interprets it.",
+              "5. **The build validates.** `python build.py --check` parses every YAML",
+              "   file, resolves every `{a.b.c}` reference and every asset path, and",
+              "   fails naming the file, entry and key. A broken reference must never",
+              "   ship silently.",
+              "6. **`python build.py`** assembles `game/` + `settings/` + `assets_src/`",
+              "   into one self-contained `index.html`. `index.html` is generated",
+              "   output — the source of truth is `game/` + `settings/`.",
+              "7. Suggested settings files (adapt to the design): `theme.yaml` (colors,",
+              "   fonts), `balance.yaml` (the numbers and curves), plus domain files as",
+              "   needed (`characters.yaml`, `enemies.yaml`, `levels.yaml`, …).", "",
+              "## Universal quality standards (every GameForge game)", "",
+              FIXED_STANDARDS, "",
+              "## The project structure (already created — build into it)", "",
+              PROJECT_TREE, "",
+              "## Acceptance tests", "",
+              "Work the list; mark each item **Executed** or **NOT VERIFIED** in the",
+              "final report, and never claim a test you did not run:", "",
+              "- [ ] `python build.py` builds `index.html`; rebuilding with no changes",
+              "      changes nothing (the build is reproducible)",
+              "- [ ] `python build.py --check` passes — and it catches a deliberately",
+              "      broken `{ref}` and a missing asset file, naming them",
+              "- [ ] Every `settings/*.yaml` follows the dialect and opens in GameForge",
+              "      0.9.6+; an edit + Save all round-trips",
+              "- [ ] The core loop plays: the first-five-minutes flow works with a mouse",
+              "      and at a mobile width with touch",
+              "- [ ] Progress survives a page reload (per the save answer)",
+              "- [ ] No emoji in the UI; game-icons.net SVGs used",
+              "- [ ] `index.html` runs offline from `file://` (no network calls)",
+              "- [ ] `version.txt` + a first `CHANGELOG.md` entry exist",
+              "- [ ] The final report lists what was verified and marks the rest NOT",
+              "      VERIFIED", "",
+              "## Fixed decisions (not asked — standard for every GameForge game)", "",
+              "- The game is an HTML web app playable on mobile and desktop (the",
+              "  platform answer above sets emphasis only).",
+              "- Icons: game-icons.net inline SVG, never emoji.",
+              "- One-file build output; no CDNs, no runtime network.",
+              "- `engine/` is reserved for the GameForge shared engine (phase G2).",
+              "- The owner edits through GameForge and pushes via GitHub Desktop —",
+              "  the project must work in that loop with no special steps.", ""]
+    return "\n".join(lines)
+
+
+ENGINE_README = """# engine/ — reserved
+
+This folder is reserved for the GameForge shared engine (plan v3, phase G2).
+AI game makers do not write here. The game's own code lives in `game/`.
+"""
+
+ASSETS_README = """# assets_src/ — art and sound sources
+
+sprites/   PNG sprite sources (snake_case file names)
+audio/     OGG / WAV sound sources
+
+The game's build embeds these files into index.html. When the game declares
+them in settings manifests (graphics.yaml / audio.yaml), GameForge's Assets
+page can swap them without touching code.
+"""
+
+
+def create_project(answers, meta):
+    """Create the plan-v3 project layout under answers['location']/name and
+    write the three generated files. Returns the project path. Raises
+    OSError (incl. FileExistsError) — the caller shows the message."""
+    location = Path(_val(answers, "location"))
+    name = _val(answers, "name")
+    root = location / sanitize_name(name)
+    root.mkdir(parents=True, exist_ok=False)
+    for sub in ("settings", "game", "engine", "assets_src/sprites", "assets_src/audio"):
+        (root / sub).mkdir(parents=True, exist_ok=True)
+    (root / "engine" / "README.md").write_text(ENGINE_README, encoding="utf-8")
+    (root / "assets_src" / "README.md").write_text(ASSETS_README, encoding="utf-8")
+    (root / "project.yaml").write_text(
+        "# GameForge project file — created by the New Game wizard.\n"
+        "# The format formalizes in plan v3 G1; GameForge writes it, the game reads it.\n"
+        f"name: {_sq(name)}\n"
+        "version: 'v0.1.0'\n"
+        "settings: 'settings'\n"
+        "build_command: 'python build.py'\n"
+        "build_folder: '.'\n"
+        "play_file: 'index.html'\n", encoding="utf-8")
+    (root / "GAME_DESIGN.md").write_text(build_design_md(answers, meta), encoding="utf-8")
+    (root / "AI_CREATE_GAME.md").write_text(build_prompt_md(answers, meta), encoding="utf-8")
+    return root
+
+
+# ═════════════════════════════ the Qt layer ═══════════════════════════════
+
+class _FormWidget(QWidget):
+    """One question list as a form. Tracks which answers the user actually
+    changed (a default accepted untouched is marked in the record)."""
+
+    def __init__(self, questions, on_change=None, parent=None):
+        super().__init__(parent)
+        self.widgets, self.touched = {}, {}
+        self._on_change = on_change
+        form = QFormLayout(self)
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        for q in questions:
+            w = self._make(q)
+            self.widgets[q["id"]] = w
+            if q.get("help"):
+                form.addRow(QLabel(q["prompt"]), w)
+                form.addRow("", QLabel("<small><i>" + q["help"] + "</i></small>"))
+            else:
+                form.addRow(QLabel(q["prompt"]), w)
+
+    def _changed(self, qid):
+        self.touched[qid] = True
+        if self._on_change:
+            self._on_change()
+
+    def _make(self, q):
+        if q["type"] == "choice":
+            w = QComboBox()
+            if q.get("editable"):
+                w.setEditable(True)
+            w.addItems(q["options"])
+            if q.get("editable"):
+                w.setCurrentText(q["default"])
+            else:
+                w.setCurrentIndex(q["options"].index(q["default"]))
+            # user-only signals, wired after the default is in place
+            w.currentIndexChanged.connect(lambda _i, qid=q["id"]: self._changed(qid))
+            if q.get("editable"):
+                w.lineEdit().textEdited.connect(lambda _t, qid=q["id"]: self._changed(qid))
+            return w
+        w = QLineEdit()
+        w.setPlaceholderText(q.get("placeholder", ""))
+        w.textEdited.connect(lambda _t, qid=q["id"]: self._changed(qid))
+        return w
+
+    def values(self):
+        out = {}
+        for qid, w in self.widgets.items():
+            v = w.currentText() if isinstance(w, QComboBox) else w.text()
+            out[qid] = (v, bool(self.touched.get(qid)))
+        return out
+
+
+class _QuestionPage(QWizardPage):
+    def __init__(self, title, questions, required_ids=(), parent=None):
+        super().__init__(parent)
+        self.setTitle(title)
+        self._questions, self._required = questions, set(required_ids)
+        self._form = _FormWidget(questions, on_change=self.completeChanged.emit)
+        scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setWidget(self._form)
+        lay = QVBoxLayout(self); lay.addWidget(scroll)
+
+    def isComplete(self):
+        vals = self._form.values()
+        return all(vals[r][0].strip() for r in self._required if r in vals)
+
+
+class _GenrePage(QWizardPage):
+    """Rebuilt on entry — the questions for whichever genre was picked."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setTitle("Genre specifics")
+        self.setSubTitle("These follow from the genre you chose.")
+        self._inner = None
+        self._lay = QVBoxLayout(self)
+
+    def initializePage(self):
+        genre = self.wizard().collect().get("genre", ("", False))[0]
+        stage = genre_stage_of(genre)
+        if self._inner is not None:
+            self._lay.removeWidget(self._inner)
+            self._inner.deleteLater()
+        qs = questions_of(stage) if stage else []
+        if qs:
+            title = dict(GENRE_STAGES).get(stage, stage)
+            self.setTitle(title)
+            self._inner = _FormWidget(qs)
+        else:
+            self.setTitle("Genre specifics")
+            self._inner = QLabel("No extra questions for this genre — the gameplay page covered it.")
+        self._lay.addWidget(self._inner)
+
+
+class _ProjectPage(QWizardPage):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setTitle("The project")
+        self.setSubTitle("The folder is created inside the location you pick.")
+        self._name = QLineEdit()
+        self._name.setPlaceholderText("e.g. Deep Rock Delve")
+        self._loc = QLineEdit()
+        self._loc.setPlaceholderText("Pick a location…")
+        browse = QPushButton("Browse…")
+        browse.clicked.connect(self._pick)
+        row = QHBoxLayout(); row.addWidget(self._loc); row.addWidget(browse)
+        form = QFormLayout(self)
+        form.addRow("Game name", self._name)
+        form.addRow("Create inside", row)
+        self._preview = QLabel("")
+        form.addRow("", self._preview)
+        for w in (self._name,):
+            w.textChanged.connect(lambda: self.completeChanged.emit())
+        self._loc.textChanged.connect(lambda: self.completeChanged.emit())
+
+    def _pick(self):
+        d = QFileDialog.getExistingDirectory(self, "Create the game inside…", self._loc.text() or "")
+        if d:
+            self._loc.setText(d)
+
+    def isComplete(self):
+        return bool(self._name.text().strip()) and bool(self._loc.text().strip())
+
+    def values(self):
+        return {"name": (self._name.text().strip(), True),
+                "location": (self._loc.text().strip(), True)}
+
+
+class NewGameWizard(QWizard):
+    """The AI Game Maker interview. Collect without exec() in tests:
+    wizard.pages_by_stage / .collect() read the widgets directly."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("New game — the AI Game Maker")
+        self.setOption(QWizard.NoBackButtonOnStartPage, False)
+        self._project = _ProjectPage()
+        self.addPage(self._project)
+        self._pages = {}
+        for key, title in STAGES:
+            qs = questions_of(key)
+            req = tuple(q["id"] for q in qs if q.get("required"))
+            page = _QuestionPage(title, qs, req)
+            self._pages[key] = page
+            self.addPage(page)
+        self._genre = _GenrePage()
+        self.addPage(self._genre)
+        self._summary = QWizardPage()
+        self._summary.setTitle("Review and create")
+        self._summary.setSubTitle("This is the brief your AI will receive. Create writes the folder, project.yaml, GAME_DESIGN.md and AI_CREATE_GAME.md.")
+        self._view = QTextEdit(readOnly=True)
+        lay = QVBoxLayout(self._summary); lay.addWidget(self._view)
+        self.addPage(self._summary)
+
+    def collect(self):
+        answers = dict(self._project.values())
+        for page in self._pages.values():
+            answers.update(page._form.values())
+        if isinstance(self._genre._inner, _FormWidget):
+            answers.update(self._genre._inner.values())
+        return answers
+
+    def initializePage(self, page_id):
+        if self.page(page_id) is self._summary:
+            meta = {"date": datetime.date.today().isoformat(), "gf": APP_VERSION}
+            self._view.setPlainText(build_prompt_md(self.collect(), meta))
+
+
+class _CreatedDialog(QDialog):
+    """Modeless: copy the AI brief, open the folder, or close."""
+
+    def __init__(self, parent, root):
+        super().__init__(parent)
+        self._root = Path(root)
+        self.setWindowTitle("Game folder created")
+        self.setLayout(QVBoxLayout(self))
+        self.layout().addWidget(QLabel(f"Created: {self._root}"))
+        self.layout().addWidget(QLabel("Hand AI_CREATE_GAME.md to your AI coding assistant to build the game."))
+        row = QHBoxLayout()
+        for label, fn in (("Copy AI brief to clipboard", self._copy),
+                          ("Open folder", self._open), ("Close", self.close)):
+            b = QPushButton(label); b.clicked.connect(fn); row.addWidget(b)
+        self.layout().addLayout(row)
+
+    def _copy(self):
+        try:
+            text = (self._root / "AI_CREATE_GAME.md").read_text(encoding="utf-8")
+        except OSError as e:
+            QMessageBox.warning(self, "Copy", f"The brief could not be read:\n{e}")
+            return
+        QApplication.clipboard().setText(text)
+
+    def _open(self):
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._root)))
+
+
+class NewGameMixin:
+    """The toolbar side: New game… runs the wizard, creates the project,
+    logs it and offers copy-brief / open-folder."""
+
+    def new_game(self):
+        wizard = NewGameWizard(self)
+        if wizard.exec() != QDialog.Accepted:
+            return
+        answers = wizard.collect()
+        meta = {"date": datetime.date.today().isoformat(), "gf": APP_VERSION}
+        try:
+            root = create_project(answers, meta)
+        except OSError as e:
+            QMessageBox.critical(self, "New game", f"The game folder could not be created:\n{e}")
+            LOG.error("new_game", detail=str(e))
+            return
+        LOG.info("new_game", file=str(root), detail=_val(answers, "name"))
+        self.statusBar().showMessage(f"Game folder created: {root}  —  hand AI_CREATE_GAME.md to your AI", 15000)
+        dlg = _CreatedDialog(self, root)
+        dlg.show()
