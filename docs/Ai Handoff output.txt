@@ -1,0 +1,31 @@
+Ai Output After Upload of game zip and ai handoff.txt with the prompt review Ai Handoff and help build game
+
+I have read through the handover documents and all necessary paperwork in their entirety. Before outlining my plan, this is my understanding:
+
+Content I have reviewed
+AI_CREATE_GAME.md — Briefing, GameForge compatibility rules (data over code, strict YAML dialect, persistent IDs, {{token}}system), acceptance test list.
+GAME_DESIGN.md — Approved record: A meta-AI coded comedy clicker game. You fund those CSS/animations/sounds/gameplay hints that literally unlock the pages you play, fight illusions, manage context windows + rate limits, and fork repo to gain prestige.
+engine/FORMAT.md + Builder and engine source code — I will retain the starter project pattern ( DATA, Save.init, Loop.start), gi()icon registry (73 available icons), audio/resource manifest, and python build.py --checkmust capture broken references and corrupted resources.
+I ran the starter project build: --checkit worked, index.htmland the build size was 165 KB. The engine and [ build.pyother components] remain unchanged.
+Proposed plan — Vertical slice ("first five minutes" + victory + fork)
+game/The files in the project (replace the starting project; maintain DATA/Save/Loop mode):
+
+index.html— Layout framework (fragment): HUD (token, context/rate meter), large Generate Token button, streaming log, tip shop, preview pane, modal (victory, fork)
+01-state.js/ 02-stream.js/ 03-ui.js/ 04-boot.js— State + Save, Tooltip Stream Engine, Rendering/Visual Effects/Mini Clicker, Event + Loop
+style.css—Era System : A "primitive 1998" style layer (white, Times font, beveled buttons), #framecontrolled by CSS classes on [the screen name]; each unlock prompt removes an original layer and activates the IDE layer ( theme.yamldark mode neon, particles, floating points from [the screen name]) — the screen undergoes a true "instant switch" upon purchase.
+settings/File (each tunable value exists here):
+
+theme.yaml— Raw-era + IDE color scheme, font
+balance.yaml— Click value, critical hit, flow rate, illusion chance/rollback, context window (85% surge, 100% soft lock), rate limit heat/cooldown, offline rules, autosave, fork formula
+prompts.yaml— 10 Streamable Hints: basic_css(15 tokens, approx. 30 seconds) → Dark Mode Toggle; ( sound_fx1 click/second), ( Split-screen preview pane), ( Unlock Privilege Shop) and → Victoryfloating_numberstab_autocompleteparticlesmini_clickerbackground_musicrefactorship_it
+perks.yaml— Few-Shot, System Prompt Lock (reduces illusions), Chain-of-Thought, Background Agent (passive token), Diff Reviewer (auto-regenerate), Extend Context, Mini-Clicker Level
+prestige.yaml— Git Star Perks (Token Multiplier, Launch Token, Fast Stream, Cool Model)
+copy.yaml— Streaming word fragments, phantom glitch strings (ghost icons), tags, victory text
+audio.yaml+ The generated WAV placeholders are assets_src/audio/in (click sound, purchase sound, hallucination alarm, respawn sound, victory sound, music loop - standard library generated, can be replaced later via the GameForge resource page)
+Decisions for resolving unanswered idle questions (design log left blank) : Resources come from click + unlock automation; Offline — modest compensation (Background Agent revenue × 50%, capped at 2 hours, displayed upon return); Prestige — Fork Repo gives Git Stars = f (total revenue), spent on permanent privileges in endless runs; Curve — hints are manually adjusted one-time costs, with repeated privileges following an exponential growth of 1.15–1.25.
+
+The verifications I will run include : negative tests of build.py --checkintentionally corrupted {ref}+ intentionally lost assets, reproducible builds (two builds, same bytes), manual playthroughs via a headless browser on desktop + 375 px mobile width (click, buy CSS tips, illusion + regenerate, reload persistence), and an honest NOT VERIFIED report.
+
+All content will use registry icons sparkle( , wand...​​​​speakerghostswapgolembanjocopycrownbasic_cssfew_shotgameforge_test_game_ai_v1
+
+What do you think of this plan? I can start building immediately after your approval, or tell me what needs to be adjusted (hint list, balanced starting point, fewer/more setup files, no offline compensation, etc.).
