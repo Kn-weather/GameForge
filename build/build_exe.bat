@@ -1,8 +1,9 @@
 @echo off
 cd /d "%~dp0"
-py -m pip install -r requirements.txt || goto :fail
-py -m PyInstaller --onefile --windowed --name GameForge gameforge.py || goto :fail
-echo Done. Your app is dist\GameForge.exe
+py -m pip install -r "%~dp0..\requirements.txt" || goto :fail
+py -m PyInstaller --onefile --windowed --name GameForge --workpath "%~dp0GameForge" --distpath "%~dp0..\dist" gameforge.py || goto :fail
+copy /y "%~dp0..\dist\GameForge.exe" "%~dp0..\GameForge.exe" >nul || goto :fail
+echo Done. Your app is dist\GameForge.exe (the repo-root copy is refreshed too)
 pause
 exit /b
 :fail

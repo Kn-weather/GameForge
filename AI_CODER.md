@@ -8,11 +8,13 @@ is the contract between your work and their editing surface.
 ## Where GameForge lives
 
 GameForge develops in its own repository — github.com/Kn-weather/GameForge (the
-source, the packaged .exe, its own README + CHANGELOG and repo tree map). The
-game repository carries the shipped snapshot: `tools/Docs/GameForge/` (the loose
-source tree) + `tools/Docs/GameForge.zip`. The two must always tell one
-story — when the editor changes, resync the game's copies, and the game's
-CHANGELOG records which GameForge version shipped with it.
+source, the packaged .exe, its own README + CHANGELOG and repo tree map; since
+the 0.9.4 layout the editor's source lives in the repo's `build/` folder and
+the release archives in `version/`). The game repository carries the shipped
+snapshot: `tools/GameForge/` (the loose source tree) + its `GameForge.zip`
+(moved there from `tools/Docs/` by the game's DEV-PT0.3 push). The two must
+always tell one story — when the editor changes, resync the game's copies, and
+the game's CHANGELOG records which GameForge version shipped with it.
 
 ## The one rule
 

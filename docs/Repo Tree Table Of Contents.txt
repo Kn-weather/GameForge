@@ -1,108 +1,100 @@
-══════════════════════════════════════════════════════════════════════════════════════════════════════════════
-GAMEFORGE · 0.9.3 · REPO TREE TABLE OF CONTENTS
+══════════════════════════════════════════════════════════════════════════════════════════════════
+GAMEFORGE · 0.9.4 · REPO TREE TABLE OF CONTENTS
 GameForge is the owner's no-code desktop editor (PySide6 + ruamel.yaml) for the
 YAML data + the asset manifests of CRITICAL ELEMENTS: ROGUE TYRANTS — and for any
 folder of block-style YAML data. This is its repository table of contents: every
 folder and file that ships in the repo, in tree order, with what lives in each.
 It is the GameForge sibling of the game repo's own "Repo Tree Table Of
 Contents.txt" — the game repository (github.com/Kn-weather/Rogue-Tyrants) carries
-the shipped snapshot of the editor (tools/Docs/GameForge/ + GameForge.zip), while
+the shipped snapshot of the editor (tools/GameForge/ + its GameForge.zip), while
 THIS repo is the development home. The map is hand-maintained: when the tree
-changes, update it in the same commit. build/ and dist/ are PyInstaller's
-regenerated outputs (build_exe.bat rebuilds them); they ship in the repo so the
-packaged .exe is always one clone away. Transient caches (__pycache__, *.pyc)
-are never mapped. The stale gf/ mirror was audited (byte-identical sources,
-stale build outputs) and retired at 0.9.2 — see DELETE.txt of that delivery.
-══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+changes, update it in the same commit. LAYOUT (0.9.4): the reorganization moved
+the editor source into build/ (with the PyInstaller spec + one-click builder),
+the sample data under docs/, and the release archives into version/; the retired
+Builds/ folder is gone (version/ is its successor). build/GameForge/ and dist/
+are PyInstaller's regenerated outputs (build_exe.bat rebuilds them); they ship
+in the repo so the packaged .exe is always one clone away. Transient caches
+(__pycache__, *.pyc) are never mapped.
+══════════════════════════════════════════════════════════════════════════════════════════════════
 PATH                                                                WHAT LIVES HERE
-gameforge.py                                                        the entry point — `py gameforge.py` starts
-                                                                    the editor — and the import surface every
-                                                                    test and tool sees (`import gameforge`);
-                                                                    since the 0.9.3 split it re-exports the
-                                                                    public API and holds only main()
-gameforge_assets.py                                                 the Assets page (0.9): the byte-checking
-                                                                    helpers (PNG/IHDR, OGG/WAV, the family
-                                                                    classification, the manifest row shape)
-                                                                    and AssetsMixin — the tree, the per-key
-                                                                    panel, Replace file… and Add new key…
-gameforge_build.py                                                  BuildMixin — Project (the per-folder build
-                                                                    command / folder / play file / drop-down
-                                                                    lists), Build (Ctrl+B) with the streamed
-                                                                    output and the build-error jump, Play
-gameforge_core.py                                                   the data layer, no Qt: the version, the
-                                                                    user-folder paths, the shared YAML
-                                                                    instance, the strict {dotted.ref}
-                                                                    dialect, Doc and Profile
-gameforge_editor.py                                                 EditorMixin — the YAML tabs: the entry
-                                                                    list and field widgets, add / duplicate
-                                                                    / delete, undo / redo, copy / paste, new
-                                                                    files, open / reload, backup / save /
-                                                                    restore
-gameforge_log.py                                                    the observability pair (0.9.1): the error
-                                                                    log (Log / LOG), the hooks that capture
-                                                                    unhandled exceptions, thread errors and
-                                                                    Qt warnings, and the Debug window
-gameforge_window.py                                                 the Main window — the toolbar, the tabs,
-                                                                    the splitter, the output dock, the
-                                                                    discard guard; assembles the three
-                                                                    mixins (Editor + Assets + Build)
-GameForge.exe                                                       the packaged Windows executable
-                                                                    (PyInstaller onefile; rebuilt by
-                                                                    build_exe.bat)
-GameForge.spec                                                      the PyInstaller spec that builds the .exe
-requirements.txt                                                    the tested dependency pins — PySide6,
-                                                                    ruamel.yaml, pytest (the suite) and
-                                                                    PyInstaller (the .exe); build_exe.bat
-                                                                    installs from it
-build_exe.bat                                                       the Windows one-click build — installs
-                                                                    requirements.txt, then runs PyInstaller
-pytest.ini                                                          the test suite's config — `python -m
-                                                                    pytest` runs everything, stops on the
-                                                                    first failure
-README.md                                                           the user guide — the loop, the Assets
-                                                                    page, the log + debug window, the suite
-                                                                    (0.9.3)
-AI_CODER.md                                                         the guide for AI coding assistants working
-                                                                    via GameForge
-CHANGELOG.md                                                        GameForge's own version history (0.5 …
-                                                                    0.9.3)
-docs/                                                               the repo's documents
-docs/Repo Tree Table Of Contents.txt                                this map — every path in the repo, hand-
-                                                                    maintained
-docs/Update Plans.docx                                              the plan this work follows (plan v2:
-                                                                    stabilize, then grow — S0 … E5)
-Builds/                                                             the shippable build
-Builds/GameForge.zip                                                the source snapshot the game repo carries
-                                                                    (tools/Docs) — still the 0.9.1 sources in
-                                                                    the 0.9.3 delivery; its rebuild is
-                                                                    pending owner approval
-sample/                                                             a sample YAML folder to try the editor
-                                                                    standalone
-sample/characters.yaml                                              the sample roster entry (hero)
-sample/pets.yaml                                                    the sample companion entries (wolf, golem)
-tests/                                                              the committed test suite (0.9.3) —
-                                                                    headless: Qt offscreen, throwaway HOME
-tests/conftest.py                                                   the suite's fixtures — isolated HOME,
-                                                                    scripted modal dialogs (patched on the
-                                                                    Qt classes since 0.9.3, so every module
-                                                                    sees them), one app, one window per test
-tests/util.py                                                       shared helpers — fresh folders, the
-                                                                    synthetic assets game, field editing,
-                                                                    event-loop spin
-tests/test_s0.py                                                    the S0 suite — the step-1 baseline plus
-                                                                    one regression test per fix (0.9.1 …
-                                                                    0.9.2)
-tests/test_rt_realdata.py                                           the optional real-data gate — runs against
-                                                                    a copy of the Rogue Tyrants settings when
-                                                                    GF_RT_SETTINGS points at one; skips with a
-                                                                    reason otherwise
-build/                                                              PyInstaller's build workspace (regenerated
-                                                                    by the .bat; not itemized — transient
-                                                                    cache)
+AI_CODER.md                                                         the guide for AI coding assistants working via GameForge
+CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.9.4)
+GameForge.exe                                                       the packaged Windows executable (PyInstaller onefile) — the root
+                                                                    copy of dist\GameForge.exe, refreshed by build_exe.bat
+README.md                                                           the user guide — the loop, the Assets page, the log + debug window,
+                                                                    the suite (0.9.4)
+requirements.txt                                                    the tested dependency pins — PySide6, ruamel.yaml, pytest (the
+                                                                    suite) and PyInstaller (the .exe); build_exe.bat installs from it
+pytest.ini                                                          the test suite's config, at the repo root so `python -m pytest`
+                                                                    finds testpaths and -x — returned to the root at 0.9.4 (the
+                                                                    reorganization had moved it into build/, where pytest never looks)
+version.txt                                                         the current version stamp (v0.9.4)
+build/                                                              the editor's source and build tooling — the 0.9.4 reorganization
+                                                                    layout: the six modules live here
+build/gameforge.py                                                  the entry point — `py build\gameforge.py docs\sample` starts the
+                                                                    editor — and the import surface every test and tool sees (`import
+                                                                    gameforge`); since the 0.9.3 split it re-exports the public API and
+                                                                    holds only main()
+build/gameforge_assets.py                                           the Assets page (0.9): the byte-checking helpers (PNG/IHDR, OGG/WAV,
+                                                                    the family classification, the manifest row shape) and AssetsMixin —
+                                                                    the tree, the per-key panel, Replace file… and Add new key…
+build/gameforge_build.py                                            BuildMixin — Project (the per-folder build command / folder / play
+                                                                    file / drop-down lists), Build (Ctrl+B) with the streamed output and
+                                                                    the build-error jump, Play
+build/gameforge_core.py                                             the data layer, no Qt: the version, the user-folder paths, the
+                                                                    shared YAML instance, the strict {dotted.ref} dialect, Doc and
+                                                                    Profile
+build/gameforge_editor.py                                           EditorMixin — the YAML tabs: the entry list and field widgets, add /
+                                                                    duplicate / delete, undo / redo, copy / paste, new files, open /
+                                                                    reload, backup / save / restore
+build/gameforge_log.py                                              the observability pair (0.9.1): the error log (Log / LOG), the hooks
+                                                                    that capture unhandled exceptions, thread errors and Qt warnings,
+                                                                    and the Debug window
+build/gameforge_window.py                                           the Main window — the toolbar, the tabs, the splitter, the output
+                                                                    dock, the discard guard; assembles the three mixins (Editor + Assets
+                                                                    + Build)
+build/build_exe.bat                                                 the Windows one-click build — installs ..\requirements.txt (the root
+                                                                    pins), runs PyInstaller with the workspace at build\GameForge and
+                                                                    the output at dist\, then refreshes the root GameForge.exe (all
+                                                                    three paths repaired at 0.9.4 for the bat's new home)
+build/GameForge.spec                                                the PyInstaller spec that builds the .exe
+build/GameForge/                                                    PyInstaller's work cache — regenerated by the .bat (transient
+                                                                    .toc/.pkg files are not itemized); ships so the packaged .exe is
+                                                                    always one clone away
 dist/                                                               PyInstaller's output folder
-dist/GameForge.exe                                                  the built executable (the root copy is
-                                                                    this one)
-══════════════════════════════════════════════════════════════════════════════════════════════════════════════
-31 paths mapped (25 files, 6 folders) — hand-maintained: update this map in the
-same commit that changes the tree · GameForge 0.9.3 · 2026-12-31
-══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+dist/GameForge.exe                                                  the built executable (the root copy is this one)
+docs/                                                               the repo's documents
+docs/Repo Tree Table Of Contents.txt                                this map — every path in the repo, hand-maintained
+docs/Update Plans.docx                                              the plan this work follows (plan v2: stabilize, then grow — S0 … E5)
+docs/GameForge_S0-1_fresh_run_output.txt                            the recorded S0 step-1 baseline run (the fresh-run evidence)
+docs/Patch Notes/                                                   the per-version patch notes (from 0.9.4 on)
+docs/Patch Notes/v0.9.4_PATCH_NOTES.md                              the 0.9.4 repo-repair release notes
+docs/sample/                                                        a sample YAML folder to try the editor standalone (moved under docs/
+                                                                    by the reorganization)
+docs/sample/characters.yaml                                         the sample roster entry (hero)
+docs/sample/pets.yaml                                               the sample companion entries (wolf, golem)
+tests/                                                              the committed test suite (0.9.4) — headless: Qt offscreen, throwaway
+                                                                    HOME
+tests/conftest.py                                                   the suite's fixtures — isolated HOME, scripted modal dialogs
+                                                                    (patched on the Qt classes since 0.9.3, so every module sees them),
+                                                                    one app, one window per test; since 0.9.4 it puts build/ on sys.path
+                                                                    and takes its sample from docs/sample
+tests/util.py                                                       shared helpers — fresh folders, the synthetic assets game, field
+                                                                    editing, event-loop spin
+tests/test_s0.py                                                    the S0 suite — the step-1 baseline plus one regression test per fix
+                                                                    (0.9.1 … 0.9.2)
+tests/test_rt_realdata.py                                           the optional real-data gate — runs against a copy of the Rogue
+                                                                    Tyrants settings when GF_RT_SETTINGS points at one; skips with a
+                                                                    reason otherwise
+version/                                                            the release archives — one folder per shipped version (the owner's
+                                                                    known-good snapshots; the pre-update backups the plan's delivery
+                                                                    rules call for)
+version/Prototype/GameForge.zip                                     the prototype-era snapshot
+version/v0.5/GameForge v0.5.zip                                     the 0.5 snapshot
+version/v0.8/GameForge-0.8.zip                                      the 0.8 snapshot
+version/v0.9.2/gameforge-s0-0.9.2.zip                               the S0 delivery zip (plan v2's gameforge-<phase>-<version> naming)
+version/v0.9.3/gameforge-e0-0.9.3.zip                               the E0 delivery zip
+══════════════════════════════════════════════════════════════════════════════════════════════════
+40 paths mapped (32 files, 8 folders) — hand-maintained: update this map in the
+same commit that changes the tree · GameForge 0.9.4 · 2026-12-31
+══════════════════════════════════════════════════════════════════════════════════════════════════

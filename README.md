@@ -1,6 +1,6 @@
 # GameForge
 
-A no-code editor for game data stored in YAML files. Point it at a folder: each file becomes a tab, each top-level entry appears in the list, and you edit its fields on the right. The Build and Play buttons close the loop — edit, save, build, play, without writing code or hand-editing YAML. And since 0.9, when the folder is the **Rogue Tyrants** `settings/` folder, an **Assets** tab turns the game's art & sound manifest into the same no-code loop: pick a key, replace its file, build, play. Since 0.9.1, an error log and a Debug window (F12) make failures visible instead of silent — and a committed test suite (`py -m pytest`) keeps every promise re-checkable. 0.9.2 hardens that set before it ships: Restore can no longer silently discard a pending edit, and `requirements.txt` pins the tested dependency versions for the suite and the .exe build. 0.9.3 (E0) splits the source into focused modules — `gameforge.py` stays the entry point and the import surface; nothing user-facing changed.
+A no-code editor for game data stored in YAML files. Point it at a folder: each file becomes a tab, each top-level entry appears in the list, and you edit its fields on the right. The Build and Play buttons close the loop — edit, save, build, play, without writing code or hand-editing YAML. And since 0.9, when the folder is the **Rogue Tyrants** `settings/` folder, an **Assets** tab turns the game's art & sound manifest into the same no-code loop: pick a key, replace its file, build, play. Since 0.9.1, an error log and a Debug window (F12) make failures visible instead of silent — and a committed test suite (`py -m pytest`) keeps every promise re-checkable. 0.9.2 hardens that set before it ships: Restore can no longer silently discard a pending edit, and `requirements.txt` pins the tested dependency versions for the suite and the .exe build. 0.9.3 (E0) splits the source into focused modules — `gameforge.py` stays the entry point and the import surface; nothing user-facing changed. 0.9.4 repairs the repo's folder reorganization (the source now lives in `build/`, the sample in `docs/`, the release archives in `version/`) so the one-command suite, the one-click .exe build and every doc point at the new layout again.
 
 It was built for Rogue Tyrants (`settings/` folder), but works on any folder of block-style YAML data.
 
@@ -11,15 +11,15 @@ GameForge develops in its own repository — github.com/Kn-weather/GameForge (th
 ## Build and run (Windows)
 
 1. Install [Python](https://www.python.org/downloads/).
-2. Unzip the folder and double-click `build_exe.bat`. It installs the pinned, tested versions from `requirements.txt` (PySide6, ruamel.yaml, PyInstaller; needs internet once) and then builds.
-3. Run `dist\GameForge.exe`.
-4. Click **Open folder** and pick `sample` to try it out.
+2. Unzip the folder and double-click `build\build_exe.bat`. It installs the pinned, tested versions from `requirements.txt` (PySide6, ruamel.yaml, PyInstaller; needs internet once) and then builds.
+3. Run `dist\GameForge.exe` (the repo-root `GameForge.exe` is the same build — the .bat refreshes it).
+4. Click **Open folder** and pick `docs\sample` to try it out.
 
 To run it without building an `.exe`, open a terminal in the GameForge folder:
 
 ```
 py -m pip install -r requirements.txt
-py gameforge.py sample
+py build\gameforge.py docs\sample
 ```
 
 (`requirements.txt` also carries `pytest` for the test suite and `PyInstaller` for the .exe — one install sets up everything.)
@@ -140,7 +140,7 @@ calling anything done. Hand it to any AI you enlist.
 
 ## Testing
 
-The committed suite (0.9.3) runs headless on any machine — Qt offscreen, a throwaway HOME, scripted dialogs — and stops on the first failure:
+The committed suite (0.9.4) runs headless on any machine — Qt offscreen, a throwaway HOME, scripted dialogs — and stops on the first failure. Run it from the repo root (where `pytest.ini` lives):
 
 ```
 py -m pip install -r requirements.txt

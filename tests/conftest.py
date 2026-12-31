@@ -13,7 +13,9 @@ from pathlib import Path
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 _HOME = Path(os.environ.get("GF_TEST_HOME") or tempfile.mkdtemp(prefix="gf-tests-home-"))
 os.environ["HOME"] = str(_HOME)          # Path.home() honours HOME on Windows too
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+# 0.9.4: the reorganization moved the source into build/ — the suite's import
+# path follows it, and the sample folder now lives under docs/.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 
 import pytest
 from PySide6.QtWidgets import QApplication, QMessageBox, QInputDialog, QFileDialog
@@ -22,7 +24,7 @@ from PySide6.QtGui import QDesktopServices
 import gameforge as gf
 
 REPO = Path(__file__).resolve().parents[1]
-SAMPLE = REPO / "sample"
+SAMPLE = REPO / "docs" / "sample"       # 0.9.4: sample/ moved under docs/
 
 # ── scripted dialogs: modal choices become deterministic, never blocking ────
 CALLS = {"mb": [], "urls": []}

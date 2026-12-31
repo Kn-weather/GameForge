@@ -36,6 +36,12 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      hooks, the Debug window), gameforge_assets (the Assets page),
      gameforge_editor (the YAML tabs), gameforge_build (Project / Build /
      Play) and gameforge_window (the Main window that assembles them).
+0.9.4 (repo repair): the folder reorganization is made to work — the
+     source lives in build/ (`py build\gameforge.py docs\sample`), the
+     test suite bootstraps from there, build_exe.bat builds from its new
+     home with the outputs where the tree map has always put them, and
+     every doc follows the new layout. No editor feature changed; saves,
+     profiles and backups are untouched.
 """
 
 import sys
