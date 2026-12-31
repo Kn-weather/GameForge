@@ -20,12 +20,16 @@ Three pieces:
                           universal quality standards, the project
                           structure and the acceptance tests
 * the Qt layer — NewGameWizard (QWizard pages over the bank) and
-  NewGameMixin (the toolbar action: run the wizard, create the project,
-  log it, offer copy-prompt / open-folder). The wizard is drivable without
+  NewGameMixin (the toolbar actions: New game… runs the wizard, creates
+  the project and offers export-handoff / copy-brief / open-folder; AI
+  handoff… re-exports any project). The wizard is drivable without
   exec() so the suite tests it headless.
 
-The folder the wizard creates is plan v3's new-project layout with engine/
-reserved (the shared engine lands in G2; nothing writes there yet).
+* the AI handoff (0.9.8) — every project carries HANDOFF.md (the upload
+  prompt + the working contract, verified by the owner's real Test Game
+  run), and build_handoff_zip() packages a project as the one-file upload
+  an AI coding assistant builds from — the delivery-back contract (a zip
+  with the fresh build + an honest report) is part of the prompt.
 """
 import datetime
 from pathlib import Path
@@ -469,10 +473,123 @@ page can swap them without touching code.
 """
 
 
+# ── the AI handoff (0.9.8) ────────────────────────────────────────────────
+# HANDOFF.md travels inside every project; the handoff zip is the one-file
+# upload for an AI coding assistant. The text below is the prompt the
+# owner's real Test Game run verified (docs/Ai Handoff.txt in the repo) —
+# folded in-product with the delivery-back contract added.
+
+HANDOFF_TEMPLATE = """# AI handoff — __NAME__
+
+This zip is a complete GameForge game project. Upload it to an AI coding
+assistant (Z.ai, Claude, Cursor, Copilot — any of them) with this prompt:
+
+> This zip is a GameForge game project. Read HANDOFF.md and build the game.
+
+GameForge itself is NOT needed: it is the desktop YAML editor the owner
+uses afterwards, to tune the game without code. Do not ask for it, do not
+try to run it.
+
+## Read first, in order
+
+1. `AI_CREATE_GAME.md` — the full brief: the design, the mandatory
+   compatibility rules, the acceptance tests.
+2. `GAME_DESIGN.md` — the approved design record. Do not contradict it
+   without the owner's approval.
+3. `engine/FORMAT.md` — the project format spec: the layout, the YAML
+   dialect, the token system, the build's globals.
+
+## How to work
+
+- Collaboratively: propose a short plan (files to create, settings files,
+  systems) and wait for the owner's approval before coding.
+- Build the smallest complete playable version first — the vertical slice
+  the first-five-minutes answer in GAME_DESIGN.md describes. The working
+  starter in `game/` is the reference implementation: keep its three
+  patterns (read DATA, `Save.init`, `Loop.start`) and replace its gameplay
+  with the design.
+- Verify your own work as you go — both commands run on standard Python,
+  nothing to install:
+
+      python build.py --check     validates everything, writes nothing
+      python build.py             builds index.html
+
+  The build must pass. Open index.html in a browser to play-test.
+
+## Red lines
+
+- Never modify `engine/` or `build.py` (the shared engine).
+- Never hand-edit `index.html` — it is generated; rebuild it instead.
+- Every tunable value (names, numbers, rosters, colors) lives in
+  `settings/*.yaml` — never hardcoded in `game/` code.
+- Icons: `gi('name')` from the engine registry — never emoji.
+- Placeholder art where the design has none; the owner swaps real art in
+  later through GameForge's Assets page.
+
+## Deliver back
+
+When the game is built and verified:
+
+1. Run `python build.py` one final time — the shipped index.html must be
+   the fresh build.
+2. Package the whole project folder as a zip (include index.html,
+   project.yaml, version.txt, CHANGELOG.md, the three .md docs, build.py,
+   engine/, game/, settings/, assets_src/; exclude caches and .git).
+3. Deliver the zip with an honest report against the acceptance list in
+   AI_CREATE_GAME.md — mark anything you did not actually test
+   NOT VERIFIED.
+
+The owner then tests the game, opens its `settings/` folder in GameForge,
+and takes over the edit → Build → Play loop.
+"""
+
+
+def build_handoff_md(name):
+    """HANDOFF.md for one project — the upload prompt + the working
+    contract, addressed to the AI."""
+    return HANDOFF_TEMPLATE.replace("__NAME__", name)
+
+
+def _project_name(root):
+    """The game's display name from its project.yaml (None if unreadable)."""
+    from gameforge_core import Doc
+    doc = Doc(Path(root) / "project.yaml")
+    if doc.error:
+        return None
+    name = doc.data.get("name")
+    return name if isinstance(name, str) and name else None
+
+
+def build_handoff_zip(project_root, dest):
+    """Zip a GameForge project for an AI handoff upload: every project
+    file except caches, backups and git internals. HANDOFF.md is written
+    first if the project predates it. Returns (zip path, file count).
+    Raises FileNotFoundError when the folder isn't a project."""
+    import zipfile
+    root = Path(project_root)
+    if not (root / "project.yaml").is_file():
+        raise FileNotFoundError(f"{root} is not a GameForge project — no project.yaml")
+    if not (root / "HANDOFF.md").is_file():
+        (root / "HANDOFF.md").write_text(
+            build_handoff_md(_project_name(root) or root.name), encoding="utf-8")
+    skip_dirs = {"__pycache__", ".git", "GameForgeBackups", ".pytest_cache", "logs"}
+    count = 0
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in sorted(root.rglob("*")):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(root)
+            if set(rel.parts) & skip_dirs or p.suffix == ".pyc":
+                continue
+            z.write(p, rel.as_posix())
+            count += 1
+    return Path(dest), count
+
+
 def template_root():
     """The folder that ships engine/ + starter/ (G2): the repo root beside
-    build/ in a source run. A frozen .exe bundles them at G3; until then
-    the wizard falls back to the bare layout and says so in the log."""
+    build/ in a source run, or the PyInstaller bundle at runtime (the .exe
+    carries them as datas since 0.9.8)."""
     import sys
     here = Path(__file__).resolve().parent
     for cand in (here.parent, Path(getattr(sys, "_MEIPASS", here))):
@@ -546,6 +663,7 @@ def create_project(answers, meta, template=None):
         "play_file: 'index.html'\n", encoding="utf-8")
     (root / "GAME_DESIGN.md").write_text(build_design_md(answers, meta), encoding="utf-8")
     (root / "AI_CREATE_GAME.md").write_text(build_prompt_md(answers, meta), encoding="utf-8")
+    (root / "HANDOFF.md").write_text(build_handoff_md(name), encoding="utf-8")
     return root
 
 
@@ -719,7 +837,8 @@ class NewGameWizard(QWizard):
 
 
 class _CreatedDialog(QDialog):
-    """Modeless: copy the AI brief, open the folder, or close."""
+    """Modeless: export the AI handoff zip, copy the AI brief, open the
+    folder, or close."""
 
     def __init__(self, parent, root):
         super().__init__(parent)
@@ -727,12 +846,29 @@ class _CreatedDialog(QDialog):
         self.setWindowTitle("Game folder created")
         self.setLayout(QVBoxLayout(self))
         self.layout().addWidget(QLabel(f"Created: {self._root}"))
-        self.layout().addWidget(QLabel("Hand AI_CREATE_GAME.md to your AI coding assistant to build the game."))
+        self.layout().addWidget(QLabel("Upload the AI handoff zip to an AI coding assistant — it builds the game from the package."))
         row = QHBoxLayout()
-        for label, fn in (("Copy AI brief to clipboard", self._copy),
+        for label, fn in (("Export AI handoff zip…", self._export),
+                          ("Copy AI brief to clipboard", self._copy),
                           ("Open folder", self._open), ("Close", self.close)):
             b = QPushButton(label); b.clicked.connect(fn); row.addWidget(b)
         self.layout().addLayout(row)
+
+    def _export(self):
+        name = _project_name(self._root) or self._root.name
+        default = str(self._root.parent / f"{sanitize_name(name)} AI handoff.zip")
+        dest, _f = QFileDialog.getSaveFileName(self, "Save the AI handoff zip…", default, "Zip (*.zip)")
+        if not dest:
+            return
+        try:
+            path, count = build_handoff_zip(self._root, dest)
+        except OSError as e:
+            QMessageBox.critical(self, "AI handoff", f"The zip could not be written:\n{e}")
+            return
+        LOG.info("handoff", file=str(path), detail=f"{count} files")
+        if self.parent() is not None:
+            self.parent().statusBar().showMessage(
+                f"AI handoff zip: {path} ({count} files) — upload it with 'read HANDOFF.md and build the game'", 15000)
 
     def _copy(self):
         try:
@@ -748,7 +884,8 @@ class _CreatedDialog(QDialog):
 
 class NewGameMixin:
     """The toolbar side: New game… runs the wizard, creates the project,
-    logs it and offers copy-brief / open-folder."""
+    logs it and offers export-handoff / copy-brief / open-folder. AI
+    handoff… re-exports any project (the wizard's or one an AI built)."""
 
     def new_game(self):
         wizard = NewGameWizard(self)
@@ -763,6 +900,34 @@ class NewGameMixin:
             LOG.error("new_game", detail=str(e))
             return
         LOG.info("new_game", file=str(root), detail=_val(answers, "name"))
-        self.statusBar().showMessage(f"Game folder created: {root}  —  hand AI_CREATE_GAME.md to your AI", 15000)
+        self.statusBar().showMessage(f"Game folder created: {root}  —  upload its AI handoff zip to your AI", 15000)
         dlg = _CreatedDialog(self, root)
         dlg.show()
+
+    def export_handoff(self):
+        """AI handoff… — zip any GameForge project (the wizard's own, or one
+        an AI built and you tested) for upload to an AI coding assistant:
+        the whole project + HANDOFF.md, caches and .git excluded."""
+        folder = QFileDialog.getExistingDirectory(self, "Pick the game project folder…")
+        if not folder:
+            return
+        root = Path(folder)
+        if not (root / "project.yaml").is_file():
+            QMessageBox.warning(self, "AI handoff",
+                                f"{folder}\nis not a GameForge project — no project.yaml.")
+            return
+        name = _project_name(root) or root.name
+        default = str(root.parent / f"{sanitize_name(name)} AI handoff.zip")
+        dest, _f = QFileDialog.getSaveFileName(self, "Save the AI handoff zip…", default, "Zip (*.zip)")
+        if not dest:
+            return
+        try:
+            path, count = build_handoff_zip(root, dest)
+        except OSError as e:
+            QMessageBox.critical(self, "AI handoff", f"The zip could not be written:\n{e}")
+            LOG.error("handoff", detail=str(e))
+            return
+        LOG.info("handoff", file=str(path), detail=f"{count} files")
+        self.statusBar().showMessage(
+            f"AI handoff zip: {path} ({count} files) — upload it with 'read HANDOFF.md and build the game'", 15000)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))

@@ -71,6 +71,15 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      the project Builds and Plays out of the box - the AI (or the owner)
      then turns the starter into the designed game. Standard library
      only: a game project needs nothing installed.
+0.9.8 (the AI handoff): every new project carries HANDOFF.md — the upload
+     prompt and working contract for an AI coding assistant, folded in
+     from the owner's verified Test Game run — and one click packages the
+     project as the AI handoff zip (Export AI handoff zip… after creation,
+     AI handoff… on the toolbar for any project, including one an AI built
+     and the owner tested). The handoff's delivery-back contract: the AI
+     returns the finished game as a zip with the fresh build and an honest
+     report. build_exe.bat now bundles engine/ + starter/ into the .exe
+     (PyInstaller --add-data), so New game… works from the packaged app.
 """
 
 import sys
@@ -88,7 +97,8 @@ from gameforge_assets import (ASSET_KEY_RX, PNG_SIG, audio_fmt, clip_map,
                               family_of, frame_keys, new_row, png_wh)
 from gameforge_window import Main
 from gameforge_newgame import (QUESTIONS, STAGES, GENRE_STAGES, NewGameWizard,
-                               build_design_md, build_prompt_md, create_project)
+                               build_design_md, build_prompt_md, create_project,
+                               build_handoff_md, build_handoff_zip)
 
 __all__ = ["APP_VERSION", "HOME", "BACKUPS", "CONFIG", "PROFILES", "LOGS",
            "Log", "LOG", "install_error_hooks", "REF_RX", "MARK_RX",
@@ -98,7 +108,8 @@ __all__ = ["APP_VERSION", "HOME", "BACKUPS", "CONFIG", "PROFILES", "LOGS",
            "clip_map", "frame_keys", "new_row", "Combo", "is_group", "lookup",
            "Doc", "Profile", "Main", "DebugWindow", "yaml",
            "QUESTIONS", "STAGES", "GENRE_STAGES", "NewGameWizard",
-           "build_design_md", "build_prompt_md", "create_project"]
+           "build_design_md", "build_prompt_md", "create_project",
+           "build_handoff_md", "build_handoff_zip"]
 
 
 def main():

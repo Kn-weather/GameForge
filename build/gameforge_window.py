@@ -40,7 +40,7 @@ class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, QMainWindow):
         for label, fn, key in [("Replace file…", self.replace_file, ""), ("Add new key…", self.add_asset_key, "")]:
             a = bar.addAction(label, fn); a.setShortcut(QKeySequence(key))
         bar.addSeparator()
-        for label, fn, key in [("New game…", self.new_game, ""), ("Project", self.project, ""), ("Build", self.build, "Ctrl+B"), ("Play", self.play, "Ctrl+P")]:
+        for label, fn, key in [("New game…", self.new_game, ""), ("AI handoff…", self.export_handoff, ""), ("Project", self.project, ""), ("Build", self.build, "Ctrl+B"), ("Play", self.play, "Ctrl+P")]:
             a = bar.addAction(label, fn); a.setShortcut(QKeySequence(key))
         bar.addSeparator()
         for label, fn, key in [("Restore backup", self.restore, ""), ("Reload", self.reload, "F5"),

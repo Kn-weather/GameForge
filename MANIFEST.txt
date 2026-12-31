@@ -1,54 +1,52 @@
-GameForge 0.9.7 — phase G2 (plan v3): the engine and the starter
-Base commit: fcbf4ee5ba4e2f8ea926f27b39a5a4a1e4b76f0f  ("v0.9.6", 2027-01-01)
-Zip: gameforge-g2-0.9.7.zip — the shared runtime every game builds on,
-     copied out of Rogue Tyrants per the E2 ruling. A New game… project
-     is now a working game out of the box (Build -> Play, nothing
-     installed). No existing editor feature, data format, profile or
-     backup changed.
+GameForge 0.9.8 — the AI handoff
+Base commit: 11928f0264ea2e8eebbe6fa6101be7933ebb0cef  ("Create Test Game Repo.txt", 2026-12-31)
+Zip: gameforge-handoff-0.9.8.zip — the handoff packaging the owner
+     assembled by hand for the Test Game run (project zip + prompt), now
+     one click, with the delivery-back contract the owner asked for (the
+     AI returns the game as a zip for testing). Plus repo hygiene from
+     the post-Test-Game review. No existing feature, data format,
+     profile or backup changed.
 
 NEW FILES:
-  engine/build.py                the builder (copied to each project's root)
-  engine/FORMAT.md               the project-format spec
-  engine/js/core.js              fmt/rng/pick/clamp utilities
-  engine/js/icons.js             the game-icons.net registry + gi()
-  engine/js/audio.js             the WebAudio engine
-  engine/js/save.js              the safe save system
-  engine/js/loop.js              the once-ever frame loop
-  engine/css/base.css            the 16:9 stage + theme variables
-  starter/game/index.html        the starter's markup fragment
-  starter/game/style.css         the starter's look
-  starter/game/main.js           the starter clicker (the 3 patterns)
-  starter/settings/theme.yaml    the standard theme keys
-  starter/settings/balance.yaml  click / crit / economy / autosave numbers
-  starter/settings/upgrades.yaml the five starter upgrades
-  tests/test_engine.py           18 checks: dialect, refs, tokens, assets,
-                                 the wizard flow through the real builder
-  docs/Patch Notes/v0.9.7_PATCH_NOTES.md   the release notes + owner test
+  docs/Patch Notes/v0.9.8_PATCH_NOTES.md   the release notes + owner steps
 
 CHANGED FILES:
-  build/gameforge_newgame.py     the wizard assembles engine/ + starter/ into
-                                 each project, stamps a per-game save key;
-                                 the AI brief points at FORMAT.md and the
-                                 working starter
-  build/gameforge.py             the 0.9.7 history line
-  build/gameforge_core.py        APP_VERSION 0.9.6 -> 0.9.7
-  tests/test_newgame.py          the brief's new contract wording
-  README.md                      the engine + starter section
-  CHANGELOG.md                   the 0.9.7 entry
-  version.txt                    v0.9.7
-  docs/Repo Tree Table Of Contents.txt  +engine/ +starter/ +test rows, stamps
-  MANIFEST.txt                   this file
+  build/gameforge_newgame.py     HANDOFF_TEMPLATE + build_handoff_md() +
+                                 build_handoff_zip() + _project_name();
+                                 HANDOFF.md written into every project;
+                                 Export AI handoff zip… in the created
+                                 dialog; export_handoff() (AI handoff…
+                                 toolbar action for any project)
+  build/gameforge_window.py      the AI handoff… toolbar button
+  build/gameforge.py             the 0.9.8 history line; re-exports the
+                                 handoff builders
+  build/gameforge_core.py        APP_VERSION 0.9.7 -> 0.9.8
+  build/build_exe.bat            --add-data bundles engine/ + starter/
+                                 into the .exe (NOT VERIFIED until the
+                                 owner's rebuild)
+  tests/test_newgame.py          6 new checks (HANDOFF.md contract, zip
+                                 contents + cache exclusion + old-project
+                                 rewrite + refusal, both export flows)
+  README.md                      the one-click handoff paragraph; 0.9.8 line
+  How_to_Hand_Your_Game_to_an_AI.md   rewritten: the one-click flow first,
+                                 the manual prompt as fallback
+  CHANGELOG.md                   the 0.9.8 entry
+  version.txt                    v0.9.8
+  docs/Repo Tree Table Of Contents.txt  +every file the Test Game series
+                                 added (handoff docs, samples, old plans,
+                                 idle-games references) + the 0.9.8 rows;
+                                 counts corrected
+  DELETE.txt                     THIS — build/pytest.ini (re-committed),
+                                 build/__pycache__/ (7 .pyc), docs/
+                                 ENGINE_FORMAT_SPEC.md (the FORMAT.md
+                                 duplicate)
+  MANIFEST.txt                   THIS
 
 TEST RESULTS (headless Linux — Debian 13, Python 3.12.16, PySide6 6.12.1,
 ruamel.yaml 0.19.1, pytest 9.0.2):
-  Without a Rogue Tyrants copy (plan v3 gate):   82 passed, 5 skipped.
+  Without a Rogue Tyrants copy (plan v3 gate):   88 passed, 5 skipped.
   With GF_RT_SETTINGS at a copy of the game's
-  settings/ (11 files round-trip byte-for-byte): 87 passed.
-  Real headless-browser run of the G2 gate: a wizard-made project —
-  loads clean, clicks pay, crits land, upgrades buy, save survives
-  reload, 400px mobile layout fits.
-  .exe build + Windows manual check:             NOT VERIFIED (owner steps
-                                                 in the patch notes). The
-                                                 .exe does not yet bundle
-                                                 engine/ + starter/ (G3);
-                                                 run from source for now.
+  settings/ (11 files round-trip byte-for-byte):  93 passed.
+  .exe bundling (build_exe.bat --add-data) + the Windows run from the
+  .exe: NOT VERIFIED — the owner's steps are in the patch notes (rebuild,
+  then New game… from the .exe must carry engine/ + build.py).

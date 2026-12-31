@@ -117,7 +117,7 @@ class TestCreateProject:
         assert root.name == "Kin's Deep Rock"              # apostrophe is legal, kept
         for sub in ("settings", "game", "engine", "assets_src/sprites", "assets_src/audio"):
             assert (root / sub).is_dir(), sub
-        for f in ("project.yaml", "GAME_DESIGN.md", "AI_CREATE_GAME.md",
+        for f in ("project.yaml", "GAME_DESIGN.md", "AI_CREATE_GAME.md", "HANDOFF.md",
                   "engine/README.md", "assets_src/README.md"):
             assert (root / f).is_file(), f
 
@@ -189,6 +189,71 @@ class TestFlow:
         assert "AI Game Maker brief" in QApplication_cb()
         dlg._open()
         assert any(str(root) in u for u in CALLS()["urls"])
+
+
+class TestHandoff:
+    """The AI handoff (0.9.8): HANDOFF.md in every project + the one-file
+    upload zip with the delivery-back contract."""
+
+    def test_handoff_md_written_and_carries_the_contract(self, tmp_path):
+        root = ng.create_project(canned(tmp_path), META)
+        md = (root / "HANDOFF.md").read_text(encoding="utf-8")
+        assert "Kin's Deep Rock" in md
+        for marker in ("AI_CREATE_GAME.md", "GAME_DESIGN.md", "engine/FORMAT.md",
+                       "python build.py --check", "Never modify `engine/`",
+                       "never emoji", "NOT VERIFIED", "Package the whole project folder as a zip",
+                       "GameForge itself is NOT needed"):
+            assert marker in md, marker
+
+    def test_handoff_zip_packages_the_project(self, tmp_path):
+        import zipfile
+        root = ng.create_project(canned(tmp_path), META)
+        (root / "game" / "__pycache__").mkdir()
+        (root / "game" / "__pycache__" / "junk.pyc").write_bytes(b"\x00")
+        dest = tmp_path / "handoff.zip"
+        path, count = ng.build_handoff_zip(root, dest)
+        names = zipfile.ZipFile(path).namelist()
+        for must in ("project.yaml", "HANDOFF.md", "GAME_DESIGN.md",
+                     "AI_CREATE_GAME.md", "engine/FORMAT.md", "game/main.js",
+                     "settings/theme.yaml", "build.py"):
+            assert must in names, must
+        assert not any("__pycache__" in n or n.endswith(".pyc") for n in names)
+        assert count == len(names)
+
+    def test_handoff_zip_writes_missing_handoff_for_old_projects(self, tmp_path):
+        root = ng.create_project(canned(tmp_path), META)
+        (root / "HANDOFF.md").unlink()          # a 0.9.7-era project
+        ng.build_handoff_zip(root, tmp_path / "h.zip")
+        assert (root / "HANDOFF.md").is_file()  # written for it
+
+    def test_handoff_zip_refuses_non_project(self, tmp_path):
+        with pytest.raises(FileNotFoundError):
+            ng.build_handoff_zip(tmp_path, tmp_path / "h.zip")
+
+    def test_created_dialog_exports_the_zip(self, win, app, monkeypatch, tmp_path):
+        from PySide6.QtWidgets import QFileDialog
+        root = ng.create_project(canned(tmp_path), META)
+        dest = tmp_path / "exported.zip"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName",
+                            staticmethod(lambda *a, **k: (str(dest), "*.zip")))
+        dlg = ng._CreatedDialog(win, root)
+        dlg._export()
+        import zipfile
+        names = zipfile.ZipFile(dest).namelist()
+        assert "HANDOFF.md" in names and "project.yaml" in names
+
+    def test_toolbar_export_handoff_flow(self, win, app, monkeypatch, tmp_path):
+        from PySide6.QtWidgets import QFileDialog
+        root = ng.create_project(canned(tmp_path), META)
+        dest = tmp_path / "toolbar.zip"
+        monkeypatch.setattr(QFileDialog, "getExistingDirectory",
+                            staticmethod(lambda *a, **k: str(root)))
+        monkeypatch.setattr(QFileDialog, "getSaveFileName",
+                            staticmethod(lambda *a, **k: (str(dest), "*.zip")))
+        win.export_handoff()
+        import zipfile
+        assert "HANDOFF.md" in zipfile.ZipFile(dest).namelist()
+        assert any(u.endswith(str(tmp_path)) or str(tmp_path) in u for u in CALLS()["urls"])
 
 
 def QApplication_cb():
