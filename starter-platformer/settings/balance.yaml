@@ -2,7 +2,7 @@
 # {{balance.*}} at build; code reads DATA.balance at runtime.
 knight:
   speed: 260
-  size: 32
+  size: 64
 floor:
   y: 640
 autosave:
