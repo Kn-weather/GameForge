@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameForge Web — design a game, an AI builds it</title>
+<meta name="description" content="Answer a short interview in your browser and download a complete GameForge game project your AI coding assistant builds into a playable game.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#home" data-view="home">
+      <img data-gi="pickhammer" class="gi" alt="" width="28" height="28">
+      <span>Game<b>Forge</b></span>
+    </a>
+    <nav aria-label="Site">
+      <button class="nav" data-view="home" aria-current="page">Home</button>
+      <button class="nav" data-view="interview">New game</button>
+      <button class="nav" data-view="desktop">Get GameForge</button>
+      <button class="nav" data-view="help">Help</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<!-- ═══════════════════════════ home ═══════════════════════════ -->
+<section id="view-home" class="view" aria-label="Home">
+  <div class="wrap hero">
+    <img data-gi="crystal" class="gi big" alt="" width="96" height="96">
+    <h1>Design a game in your browser.<br>An AI builds it.</h1>
+    <p class="lead">Answer a short interview — the same one the GameForge desktop editor
+    uses — and download a complete, ready-to-build game project. Hand it to any AI
+    coding assistant and it becomes a playable game. No code, no account, nothing
+    leaves your browser.</p>
+    <div class="cta">
+      <button class="btn primary" data-view="interview"><img data-gi="wand" class="gi" alt="" width="18" height="18"> Create a new game</button>
+      <button class="btn" data-view="desktop"><img data-gi="download" class="gi" alt="" width="18" height="18"> Get the desktop editor</button>
+    </div>
+  </div>
+  <div class="wrap cols">
+    <div class="col">
+      <img data-gi="scroll" class="gi" alt="" width="26" height="26">
+      <h2>1 · Answer the interview</h2>
+      <p>About two minutes. Every question carries a sensible default — accept them
+      all and you still get a coherent design. The genre you pick adds its own
+      follow-up questions.</p>
+    </div>
+    <div class="col">
+      <img data-gi="download" class="gi" alt="" width="26" height="26">
+      <h2>2 · Download the project</h2>
+      <p>One zip: the shared GameForge engine, a working starter game, your design
+      record and the AI brief — assembled in your browser from the same package
+      the desktop editor ships.</p>
+    </div>
+    <div class="col">
+      <img data-gi="dragon" class="gi" alt="" width="26" height="26">
+      <h2>3 · Hand it to an AI</h2>
+      <p>Z.ai, Claude, Cursor, Copilot — any of them. The zip carries its own
+      instructions (<code>HANDOFF.md</code>). The AI returns a finished game as a
+      zip, with an honest report.</p>
+    </div>
+    <div class="col">
+      <img data-gi="trophy" class="gi" alt="" width="26" height="26">
+      <h2>4 · Play, then tune forever</h2>
+      <p>Open the game&rsquo;s <code>settings/</code> folder in the GameForge desktop
+      editor and the edit → Build → Play loop takes over — balance, names, art and
+      sound, all without code.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ interview ═══════════════════════ -->
+<section id="view-interview" class="view" aria-label="New game interview" hidden>
+  <div class="wrap narrow">
+    <h1 id="stage-title">Your game</h1>
+    <ol id="progress" class="progress" aria-label="Interview progress"></ol>
+    <p id="save-note" class="note" hidden></p>
+    <form id="stage-form" novalidate>
+      <div id="stage-fields"></div>
+      <p id="stage-error" class="error" role="alert" hidden></p>
+      <div class="pager">
+        <button type="button" id="btn-back" class="btn">Back</button>
+        <button type="submit" id="btn-next" class="btn primary">Next</button>
+      </div>
+    </form>
+    <p class="fine">Answers save automatically in this browser.
+      <button type="button" id="btn-clear" class="linklike">Clear saved answers</button></p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ review ══════════════════════════ -->
+<section id="view-review" class="view" aria-label="Review your design" hidden>
+  <div class="wrap narrow">
+    <h1>Review your design</h1>
+    <p class="lead">This is the brief your AI will receive — the same record saved
+    into the project as <code>GAME_DESIGN.md</code>. Answers marked
+    <em>(default)</em> were accepted from the interview&rsquo;s suggestion.</p>
+    <div id="review-body"></div>
+    <div class="pager">
+      <button type="button" id="btn-review-back" class="btn">Back to the questions</button>
+      <button type="button" id="btn-confirm" class="btn primary">Confirm and build the package</button>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ download ════════════════════════ -->
+<section id="view-download" class="view" aria-label="Download your project" hidden>
+  <div class="wrap narrow">
+    <h1>Your game project</h1>
+    <p id="pkg-status" class="note">Preparing the package…</p>
+    <div id="dl-body" hidden>
+      <p class="lead" id="dl-line"></p>
+      <button type="button" id="btn-download" class="btn primary big">
+        <img data-gi="download" class="gi" alt="" width="20" height="20"> Download the project zip</button>
+      <h2>Then: hand it to your AI</h2>
+      <p>Upload the zip to an AI coding assistant with this instruction:</p>
+      <div class="quotebox">
+        <p id="ai-instruction">This zip contains a GameForge game project. Read
+        HANDOFF.md first. Follow the approved game design and implementation
+        requirements. Build the game using the supplied engine. Return the completed
+        project as a zip for testing.</p>
+        <button type="button" id="btn-copy" class="btn">Copy instruction</button>
+      </div>
+      <h2>What the AI receives</h2>
+      <ul class="plain" id="pkg-list"></ul>
+      <p class="fine">The package is verified against its published SHA-256 when your
+      browser allows it (HTTPS). Nothing was uploaded anywhere — the zip was built
+      entirely in your browser.</p>
+      <div class="pager">
+        <button type="button" id="btn-again" class="btn linklike">Start over</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ desktop editor ══════════════════════ -->
+<section id="view-desktop" class="view" aria-label="Get the GameForge desktop editor" hidden>
+  <div class="wrap narrow">
+    <h1><img data-gi="gears" class="gi" alt="" width="30" height="30"> GameForge — the desktop editor</h1>
+    <p class="lead">The no-code YAML editor every GameForge game is tuned in. Point it
+    at a game&rsquo;s <code>settings/</code> folder: each file becomes a tab, each
+    entry a form, and Build + Play close the loop.</p>
+    <dl class="facts">
+      <dt>Application</dt><dd>GameForge (PySide6 desktop app)</dd>
+      <dt>Version</dt><dd id="gf-version"></dd>
+      <dt>Platform</dt><dd>Windows (runs from source on Linux/macOS)</dd>
+      <dt>Source &amp; releases</dt><dd><a href="https://github.com/Kn-weather/GameForge" rel="noopener">github.com/Kn-weather/GameForge</a></dd>
+    </dl>
+    <p class="note">Windows build of this release: <strong>NOT VERIFIED</strong> —
+    the release checklist has not been run on Windows yet. Grab it from the
+    repository above in the meantime.</p>
+    <h2>After downloading</h2>
+    <ol class="plain">
+      <li>Unzip and launch <code>GameForge.exe</code>.</li>
+      <li>Open any game&rsquo;s <code>settings/</code> folder (a project you made
+      here works perfectly).</li>
+      <li>Edit, <code>Ctrl+S</code> to save, <code>Ctrl+B</code> to build,
+      <code>Ctrl+P</code> to play.</li>
+    </ol>
+    <p class="fine">You do <em>not</em> need the desktop editor to create a game —
+    start with <button type="button" class="linklike" data-view="interview">Create a new game</button> above.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ help ════════════════════════════ -->
+<section id="view-help" class="view" aria-label="Help" hidden>
+  <div class="wrap narrow">
+    <h1>Help</h1>
+    <h2>How this works</h2>
+    <p>The interview here is the same interview the desktop editor&rsquo;s
+    <em>New game</em> wizard runs — the same questions, the same defaults, from the
+    same definition file. The project you download is byte-for-byte the project the
+    desktop wizard creates, held that way by automated tests.</p>
+    <h2>After the AI returns your game</h2>
+    <ol class="plain">
+      <li>Unzip it and open <code>index.html</code> in a browser — play it.</li>
+      <li>Open the game&rsquo;s <code>settings/</code> folder in the GameForge
+      desktop editor.</li>
+      <li>Tune anything — numbers, names, art, sound — then Build + Play. That loop
+      is the whole point of GameForge.</li>
+      <li>Future updates: hand the AI the project again; <code>GAME_DESIGN.md</code>
+      is the design record it must not contradict.</li>
+    </ol>
+    <h2>Privacy</h2>
+    <p>No account, no server, no telemetry. Your answers live in your browser&rsquo;s
+    local storage (and nowhere else) until you clear them; the zip is assembled
+    entirely client-side.</p>
+    <h2>Running this site locally</h2>
+    <p>The interview works straight from the file system; the download step needs a
+    local server (browsers block package fetching from <code>file://</code>):</p>
+    <pre>py -m http.server</pre>
+    <p class="fine">then open <code>http://localhost:8000/web/</code>.</p>
+    <h2>Credits</h2>
+    <p>Icons by <a href="https://game-icons.net" rel="noopener">game-icons.net</a>
+    (CC BY 3.0 — lorc, delapouite &amp; friends), via the GameForge engine&rsquo;s
+    registry. ZIP generation by JSZip (MIT/GPLv3), bundled with its license.</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap bar">
+    <span>GameForge Web · <span id="foot-version"></span></span>
+    <span><a href="https://github.com/Kn-weather/GameForge" rel="noopener">GitHub repository</a></span>
+  </div>
+</footer>
+
+<script src="assets/js/jszip.min.js"></script>
+<script src="js/questions.js"></script>
+<script src="js/texts.js"></script>
+<script src="js/site-icons.js"></script>
+<script src="js/builders.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

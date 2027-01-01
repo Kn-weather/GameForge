@@ -11,6 +11,14 @@ import os, sys, tempfile
 from pathlib import Path
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
+# 0.9.14 (GFW2+GFW4): pin playwright's browser registry BEFORE the HOME
+# redirect below — otherwise the browser-gated web tests cannot find their
+# Chromium (it lives under the REAL user folder). Harmless when playwright
+# is not installed; an explicit PLAYWRIGHT_BROWSERS_PATH always wins.
+if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ:
+    _pb = (Path(os.environ.get("LOCALAPPDATA", "")) / "ms-playwright"
+           if sys.platform == "win32" else Path.home() / ".cache" / "ms-playwright")
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(_pb)
 _HOME = Path(os.environ.get("GF_TEST_HOME") or tempfile.mkdtemp(prefix="gf-tests-home-"))
 os.environ["HOME"] = str(_HOME)          # Path.home() honours HOME on Windows too
 # 0.9.4: the reorganization moved the source into build/ — the suite's import

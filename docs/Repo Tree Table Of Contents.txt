@@ -1,5 +1,5 @@
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-GAMEFORGE · 0.9.13 · REPO TREE TABLE OF CONTENTS
+GAMEFORGE · 0.9.14 · REPO TREE TABLE OF CONTENTS
 GameForge is the owner's no-code desktop editor (PySide6 + ruamel.yaml) for the
 YAML data + the asset manifests of CRITICAL ELEMENTS: ROGUE TYRANTS — and for any
 folder of block-style YAML data. This is its repository table of contents: every
@@ -18,7 +18,7 @@ in the repo so the packaged .exe is always one clone away. Transient caches
 ══════════════════════════════════════════════════════════════════════════════════════════════════
 PATH                                                                WHAT LIVES HERE
 AI_CODER.md                                                         the guide for AI coding assistants working via GameForge
-CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.9.13)
+CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.9.14)
 GameForge.exe                                                       the packaged Windows executable (PyInstaller onefile) — the root
                                                                     copy of dist\GameForge.exe, refreshed by build_exe.bat
 .gitignore                                                          the caches and runtime state that never ship —
@@ -38,7 +38,7 @@ requirements.txt                                                    the tested d
 pytest.ini                                                          the test suite's config, at the repo root so `python -m pytest`
                                                                     finds testpaths and -x — returned to the root at 0.9.4 (the
                                                                     reorganization had moved it into build/, where pytest never looks)
-version.txt                                                         the current version stamp (v0.9.13)
+version.txt                                                         the current version stamp (v0.9.14)
 build/                                                              the editor's source and build tooling — the 0.9.4 reorganization
                                                                     layout: the six modules live here
 build/gameforge.py                                                  the entry point — `py build\gameforge.py docs\sample` starts the
@@ -170,6 +170,7 @@ docs/Patch Notes/v0.9.10_PATCH_NOTES.md                             the 0.9.10 G
 docs/Patch Notes/v0.9.11_PATCH_NOTES.md                             the 0.9.11 G5 editor-tools release notes
 docs/Patch Notes/v0.9.12_PATCH_NOTES.md                             the 0.9.12 GFW1 questionnaire-mirror release notes
 docs/Patch Notes/v0.9.13_PATCH_NOTES.md                             the 0.9.13 GFW3 base-project-package release notes
+docs/Patch Notes/v0.9.14_PATCH_NOTES.md                             the 0.9.14 GFW2+GFW4 website release notes
 docs/sample/                                                        a sample YAML folder to try the editor standalone (moved under docs/
                                                                     by the reorganization)
 docs/sample/characters.yaml                                         the sample roster entry (hero)
@@ -192,7 +193,9 @@ tests/                                                              the committe
 tests/conftest.py                                                   the suite's fixtures — isolated HOME, scripted modal dialogs
                                                                     (patched on the Qt classes since 0.9.3, so every module sees them),
                                                                     one app, one window per test; since 0.9.4 it puts build/ on sys.path
-                                                                    and takes its sample from docs/sample
+                                                                    and takes its sample from docs/sample; 0.9.14: pins
+                                                                    PLAYWRIGHT_BROWSERS_PATH before the HOME redirect so the
+                                                                    browser-gated web tests find their Chromium
 tests/util.py                                                       shared helpers — fresh folders, the synthetic assets game, field
                                                                     editing, event-loop spin
 tests/test_s0.py                                                    the S0 suite — the step-1 baseline plus one regression test per fix
@@ -230,6 +233,13 @@ tests/test_gfw3.py                                                   the GFW3 ba
                                                                     copies, and the simulated web build through
                                                                     the real engine builder (the phase's
                                                                     acceptance, on every run)
+tests/test_gfw2_4.py                                                 the GFW2+GFW4 site suite (0.9.14) — static
+                                                                    checks (regeneration, references, JSZip
+                                                                    pin, version agreement, no emoji),
+                                                                    node-gated builder byte-parity, and
+                                                                    playwright-gated end-to-end: the served
+                                                                    page's export equals create_project byte
+                                                                    for byte
 tests/test_rt_realdata.py                                           the optional real-data gate — runs against a copy of the Rogue
                                                                     Tyrants settings when GF_RT_SETTINGS points at one; skips with a
                                                                     reason otherwise; 0.9.11: the expected tree gains
@@ -244,6 +254,15 @@ tools/make_web_base.py                                               builds the 
                                                                     create_project copies, assembled from
                                                                     engine/ + starter/ into a deterministic zip
                                                                     + manifest — rerun after any engine/starter
+                                                                    change AND every version bump (the
+                                                                    manifest carries the version; the suite
+                                                                    enforces it)
+tools/export_web_assets.py                                           generates the web site's inlined data files
+                                                                    (GFW2+GFW4, 0.9.14): questions.js (the
+                                                                    bank), texts.js (the builders' static
+                                                                    texts), site-icons.js (the icon subset
+                                                                    from the engine registry) — never
+                                                                    hand-edit; rerun after any bank/text
                                                                     change (the suite enforces it)
 version/                                                            the release archives — one folder per shipped version (the owner's
                                                                     known-good snapshots; the pre-update backups the plan's delivery
@@ -268,9 +287,49 @@ version/v0.9.12/                                                     the pre-upd
                                                                     0.9.12 copies of exactly the files it replaces —
                                                                     the rollback point)
 version/v0.9.12/gameforge-gfw3-0.9.12-preupdate.zip                  the zip that holds those 0.9.12 copies
-web/                                                                the GameForge Web static site (GFW2+GFW4 — the
-                                                                    site itself is upcoming); currently the
-                                                                    base-project package the site fetches
+version/v0.9.13/                                                     the pre-update backup of the 0.9.14 GFW2+GFW4 delivery (the
+                                                                    0.9.13 copies of exactly the files it replaces —
+                                                                    the rollback point)
+version/v0.9.13/gameforge-gfw24-0.9.13-preupdate.zip                the zip that holds those 0.9.13 copies
+web/                                                                the GameForge Web static site (GFW2+GFW4,
+                                                                    0.9.14): no framework, no build step, no
+                                                                    backend — the New Game interview + the
+                                                                    browser export, ready for GitHub Pages
+                                                                    (serve the main branch's web/ folder)
+web/index.html                                                      the site's one page: home, the interview,
+                                                                    the review, the download, the desktop-
+                                                                    editor section and Help — relative paths
+                                                                    only, so any subfolder hosting works
+web/css/style.css                                                   the site's look — the theme.yaml palette
+                                                                    and fonts the games themselves declare;
+                                                                    responsive to phone width
+web/js/app.js                                                       the interview + the export: staged forms
+                                                                    with defaults and touched-tracking, the
+                                                                    genre-driven stage list, review with
+                                                                    (default) markers, localStorage
+                                                                    persistence (guarded, clearable), the
+                                                                    SHA-256-verified package fetch, the
+                                                                    JSZip assembly and the download — plus
+                                                                    the GFW_APP surface the browser tests
+                                                                    drive
+web/js/builders.js                                                  the JS port of the desktop's pure builders
+                                                                    (cleanName/sanitizeName/the save key/
+                                                                    project.yaml/GAME_DESIGN.md/
+                                                                    AI_CREATE_GAME.md/HANDOFF.md) — held
+                                                                    byte-identical to Python by the
+                                                                    node-gated parity tests
+web/js/questions.js                                                 GENERATED (tools/export_web_assets.py):
+                                                                    the question bank, inlined — payload
+                                                                    equals shared/new_game_questions.json
+web/js/texts.js                                                     GENERATED: the builders' static texts
+                                                                    (FIXED_STANDARDS, PROJECT_TREE,
+                                                                    HANDOFF_TEMPLATE), character-for-character
+web/js/site-icons.js                                                GENERATED: the site's game-icons.net set,
+                                                                    lifted from the engine's registry
+web/assets/js/jszip.min.js                                          the vendored JSZip 3.10.1 (version-pinned,
+                                                                    no CDN) — the browser zip builder
+web/assets/js/jszip.LICENSE.markdown                                JSZip's license (MIT/GPLv3 dual), shipped
+                                                                    beside the vendored build
 web/assets/                                                         the package + its manifest (GFW3, 0.9.13)
 web/assets/base-project.v1.zip                                      the base-project package: the exact engine +
                                                                     starter file set create_project copies,
@@ -282,6 +341,6 @@ web/assets/base-project.manifest.json                               the package'
                                                                     the save-key template, build date, SHA-256,
                                                                     file count
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-115 paths mapped (94 files, 21 folders) — hand-maintained: update this map in the
-same commit that changes the tree · GameForge 0.9.13 · 2027-01-01
+128 paths mapped (103 files, 24 folders) — hand-maintained: update this map in the
+same commit that changes the tree · GameForge 0.9.14 · 2027-01-01
 ══════════════════════════════════════════════════════════════════════════════════════════════════
