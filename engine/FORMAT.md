@@ -18,6 +18,7 @@ game lives in `game/`, `settings/` and `assets_src/`.
   engine/          the shared engine (read-only for the game)
     FORMAT.md      this file
     js/            core, icons, audio, save, loop
+                   (+ scene, render when the project declares format: 2)
     css/base.css   the stage/frame machinery + theme variables
   game/            THIS game's code
     index.html     the body markup fragment (optional)
@@ -100,6 +101,19 @@ Every scalar in every settings file is addressable at build time:
 - **loop** — `Loop.start(fn)` registers an update callback (`dt` clamped to
   0.1 s); the loop starts once ever and survives a throwing update.
   Register `Save.tick.bind(Save)` for autosave.
+- **scene** *(format: 2)* — `Ent` (the base body: `x y w h vx vy z dead`
+  plus `update(dt)` / `draw(r)` hooks) and `Scene` (`.add(ent)`,
+  `.remove(ent)` — swept on update; `Scene.update(dt)` runs in insertion
+  order, `Scene.draw()` in z order, stable; `Scene.ents` is a snapshot).
+- **render** *(format: 2)* — `Render.init(canvas)` binds a `<canvas>` the
+  game declares in `game/index.html` and maps the fixed 16:9 virtual
+  stage (`Render.VW` 1280 × `Render.VH` 720) onto it, DPR-safe: game code
+  always draws in virtual coordinates. `Render.cls(color?)` clears,
+  `Render.rect(x, y, w, h, color)` fills, and
+  `Render.drawSprite(key, x, y, {w, h, flip, alpha})` draws a
+  graphics-manifest sprite (top-left at x, y; `flip` mirrors for facing;
+  returns false until the image decodes). A missing key throws — Loop
+  logs it and continues.
 
 ## Assets — the manifests (the GameForge Assets-page format)
 
@@ -126,6 +140,43 @@ The build embeds every declared file into `ASSETS` and **validates**: the
 file must exist, be exactly its recorded size, and its bytes must really
 decode as the declared format (PNG / OGG / WAV) — a renamed or broken file
 fails the build with the **key named**, so bad art cannot ship silently.
+
+## The world layer (format: 2 — RE1)
+
+A project opts into the engine's 2D world layer by declaring it in
+project.yaml (a bare number, like every dialect number):
+
+```yaml
+name: 'My Platformer'
+format: 2            # 1 (or absent) = the v1 utility engine, byte-identical
+```
+
+`format: 2` adds `engine/js/scene.js` + `engine/js/render.js` to the build
+— and nothing else changes: a v1 game (every game made before the world
+layer) builds **byte-identical**, forever.
+
+The layer's data is **entities.yaml** — the placed things, in the same
+dialect as every other settings file (IDs permanent, snake_case):
+
+```yaml
+# settings/entities.yaml
+knight:
+  name: 'Knight'      # any extra fields are the game's own data
+  sprite: 'knight'    # REQUIRED: a key declared in graphics.yaml's sprites:
+  x: 96               # REQUIRED: bare numbers (virtual-stage coordinates)
+  y: 608
+```
+
+The build **validates every entity**: `x`/`y` must be bare numbers and
+`sprite` must be a key in the graphics manifest — a bad row fails the
+build naming the entity and the value, before anything can ship. Drawing
+the entities is the game's code (`Ent` + `Scene` + `Render`, above); the
+starter-platformer project in the GameForge repo is the reference
+implementation of the whole layer.
+
+Arriving in later engine phases (documented as they land): input state,
+camera, tile collision, tilemaps, sprite animation playback — and, with
+them, `levels.yaml`/`tiles.yaml`.
 
 ## The build
 

@@ -124,7 +124,8 @@ class TestPackageIsTheTemplate:
             "assets_src/README.md", "build.py",
             "engine/FORMAT.md", "engine/README.md", "engine/css/base.css",
             "engine/js/audio.js", "engine/js/core.js", "engine/js/icons.js",
-            "engine/js/loop.js", "engine/js/save.js",
+            "engine/js/loop.js", "engine/js/render.js", "engine/js/save.js",
+            "engine/js/scene.js",
             "game/index.html", "game/main.js", "game/style.css",
             "settings/balance.yaml", "settings/theme.yaml", "settings/upgrades.yaml"]
         assert sorted(dirs) == ["assets_src/", "assets_src/audio/", "assets_src/sprites/"]

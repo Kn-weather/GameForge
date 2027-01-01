@@ -1,0 +1,9 @@
+# GameForge project file — the platformer starter (RE1, the world layer).
+# The format is specified in engine/FORMAT.md (the GameForge project format).
+name: 'Starter Platformer'
+version: 'v0.1.0'
+format: 2
+settings: 'settings'
+build_command: 'python build.py'
+build_folder: '.'
+play_file: 'index.html'

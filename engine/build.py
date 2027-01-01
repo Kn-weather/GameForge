@@ -34,6 +34,7 @@ GAME_DIR = "game"
 OUT_FILE = "index.html"
 
 ENGINE_JS = ("core.js", "icons.js", "audio.js", "save.js", "loop.js")
+ENGINE_JS_V2 = ("scene.js", "render.js")   # the world layer (RE1) - format: 2 projects only
 ENGINE_CSS = ("base.css",)
 
 # ── the strict dialect, as regular expressions (RT's exact rules) ─────────
@@ -314,6 +315,33 @@ def load_assets(settings, tree):
     return assets
 
 
+def validate_entities(settings, assets):
+    """settings/entities.yaml (RE1, the world layer): each entry places one
+    entity in the world - x and y bare numbers, sprite a key declared in
+    the graphics manifest (the same pack drawSprite draws from). Validated
+    in every format - it is settings data; drawing it is what needs
+    format: 2. Extra fields pass through as data (the game's own
+    vocabulary). Errors name the file, the entity and the bad value."""
+    fname = "entities.yaml"
+    ents = settings["entities"]
+    if not isinstance(ents, Node):
+        fail(fname, "the file must be a group of named entities")
+    for eid, ent in ents.items():
+        if not isinstance(ent, Node):
+            fail(f"{fname}: {eid}", "must be a row (x, y, sprite), not a bare value")
+        for k in ("x", "y"):
+            v = ent.get(k)
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                fail(f"{fname}: {eid}", f"{k} must be a bare number (the world position)")
+        spr = ent.get("sprite")
+        if not isinstance(spr, str) or not spr:
+            fail(f"{fname}: {eid}", "sprite must be a single-quoted graphics key")
+        if spr not in assets["sprites"]:
+            fail(f"{fname}: {eid}",
+                 f"sprite '{spr}' is not in the graphics manifest - declare it under "
+                 f"sprites: in settings/graphics.yaml (or pick a declared key)")
+
+
 # ═══════════════════════════════ the build ════════════════════════════════
 
 def _js(v):
@@ -344,6 +372,11 @@ def main(argv):
     out_file = project.get("play_file", OUT_FILE)
     if not isinstance(out_file, str):
         fail(where, "play_file must be a single-quoted file name")
+    fmt = project.get("format", 1)
+    if fmt == "1" or fmt == "2":
+        fail(where, "format must be a bare number (1 or 2), not single-quoted text")
+    if fmt not in (1, 2):
+        fail(where, f"format must be 1 or 2 - got {fmt!r}")
     if not os.path.isfile(os.path.join(HERE, VERSION_FILE)):
         fail(VERSION_FILE, "missing - the version stamp is required")
     version = open(os.path.join(HERE, VERSION_FILE), encoding="utf-8").read().strip()
@@ -369,10 +402,18 @@ def main(argv):
     # 3. assets (the GameForge manifest format - optional)
     assets = load_assets(settings, settings)
 
-    # 4. engine sources (tokens resolve in css; js is engine-neutral)
+    # 3b. the world layer's entity sheet, when the project declares one
+    if "entities" in settings:
+        validate_entities(settings, assets)
+
+    # 4. engine sources (tokens resolve in css; js is engine-neutral).
+    #    The world layer (scene, render) rides only with format: 2 -
+    #    a v1 game's build stays byte-identical (the RE1 guarantee).
     css = [apply_tokens(read_engine(os.path.join("css", c)), settings, f"engine/css/{c}")
            for c in ENGINE_CSS]
     js = [read_engine(os.path.join("js", j)) for j in ENGINE_JS]
+    if fmt == 2:
+        js += [read_engine(os.path.join("js", j)) for j in ENGINE_JS_V2]
 
     # 5. game sources: index.html fragment + css + js, name-sorted, all tokenized
     gdir = os.path.join(HERE, GAME_DIR)

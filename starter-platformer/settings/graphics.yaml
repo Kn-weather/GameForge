@@ -1,0 +1,7 @@
+# The art manifest (the GameForge Assets-page format - engine/FORMAT.md).
+# The build embeds each file into ASSETS and validates its bytes; the
+# Assets page swaps files in place - the key never changes.
+sprites:
+  knight:
+    file: 'assets_src/sprites/knight.png'
+    size: 217

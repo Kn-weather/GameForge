@@ -1,0 +1,9 @@
+# The balance - every number the game tunes. The engine resolves
+# {{balance.*}} at build; code reads DATA.balance at runtime.
+knight:
+  speed: 260
+  size: 32
+floor:
+  y: 640
+autosave:
+  seconds: 10

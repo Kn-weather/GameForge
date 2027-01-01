@@ -1,0 +1,12 @@
+/* The starter platformer's styles - after the engine base, so the theme
+   variables are already defined. The AI replaces this file with the
+   game's own look. */
+#world{position:absolute;inset:0;width:100%;height:100%;}
+
+#hud{position:absolute;top:0;left:0;right:0;display:flex;align-items:baseline;
+  justify-content:space-between;padding:14px 18px 4px;gap:12px;
+  pointer-events:none;}
+#hud h1{margin:0;font-size:22px;color:var(--accent);letter-spacing:1px;
+  text-shadow:0 2px 8px #000a;}
+#hint{font-size:14px;opacity:0.7;}
+.dim{opacity:0.55;}

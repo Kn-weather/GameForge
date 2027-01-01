@@ -177,6 +177,22 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      date, and the download pins the verified release tag
      (releases/tag/v0.9.16, never releases/latest). No editor code
      changed - the 0.9.16 exe remains the latest Windows build.
+0.10.0 (RE1, plan v4): the engine's v2 world layer begins - opt-in
+     through project.yaml's `format: 2`. engine/js/scene.js (Ent, Scene:
+     insertion-order update, stable z-order draw, dead sweep) and
+     engine/js/render.js (Render: the 1280x720 virtual stage mapped
+     DPR-safe onto the game's canvas, cls/rect/drawSprite from ASSETS)
+     ride only with format 2 - a v1 game builds BYTE-IDENTICAL (a
+     standing suite proof). settings/entities.yaml is the placed-things
+     sheet, build-validated (x/y bare numbers, sprite a declared
+     graphics key - a bad row fails naming the entity and value), and
+     starter-platformer/ is the reference project: a knight that walks
+     on a floor with the arrow keys, saves and reloads, reopens in the
+     editor with its Assets page. The web base package grows to 21
+     entries (scene.js + render.js) - the clicker it ships is unchanged
+     bytes. The .exe was rebuilt by the owner at 0.9.17 source but
+     remains unverified as a fresh build - the verified Windows release
+     is still v0.9.16's exe.
 """
 
 import sys
