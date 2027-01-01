@@ -1,86 +1,72 @@
-GameForge 0.9.11 — phase G5 (plan v3): the editor tools
-Base commit: 1947e9d (v0.9.10, 2027-01-01)
-Zip: gameforge-g5-0.9.11.zip — linked drop-downs that learn the ids
-     across your files, broken-link flagging before the build, the
-     animation previewer on the Assets page, and the Layout tab
-     (drag a line, the number moves in the game). Plus the fix for the
-     mid-session abort (bound-method connections — see below). No data
-     format, profile or backup changed.
+GameForge 0.9.12 — phase GFW1 (the GameForge Web series): the questionnaire mirror
+Base commit: 00d310b (v0.9.11, pushed 2027-01-01)
+Zip: gameforge-gfw1-0.9.12.zip — the wizard's question bank ships as a
+     generated JSON mirror (shared/new_game_questions.json) that the
+     upcoming GameForge Web interview renders; builder-output fixtures
+     pin the exact documents both desktop and web must produce; plus the
+     GFW0 audit's name hardening. No editor behavior changed; the
+     wizard's output is byte-identical for any normal game name.
 
 NEW FILES:
-  build/gameforge_layout.py                the Layout tab: layout_markers
-                                            (zones/_x/_y/bracket-list
-                                            conventions), StageView (the
-                                            to-scale drag-to-edit canvas),
-                                            LayoutMixin (drag writes through
-                                            the same undo stack)
-  tests/test_g5.py                         16 checks: the linked dropdowns,
-                                            the broken-link flagging, the
-                                            animation previewer, the Layout
-                                            tab, the markers units, and the
-                                            two zombie-connection
-                                            regressions
-  docs/Patch Notes/v0.9.11_PATCH_NOTES.md  the release notes + owner steps
-  version/v0.9.10/gameforge-g5-0.9.10-preupdate.zip
-                                          the pre-update backup: the 0.9.10
-                                            copies of exactly the files this
-                                            delivery replaces (the rollback
-                                            point, per the delivery rules)
+  shared/new_game_questions.json      the bank as portable JSON (50
+                                      questions, stages, genre map) —
+                                      generated, never hand-edited
+  tools/export_questionnaire.py       the exporter: writes the mirror
+                                      from the Python bank (run after
+                                      any bank change; the suite
+                                      enforces the sync)
+  tests/test_gfw1.py                  14 checks: the mirror sync, the
+                                      bank equality, web-renderable
+                                      guarantees, the name hardening,
+                                      the fixture parity, the exporter
+  tests/fixtures/gfw1/                the parity set — answers.json (a
+                                      frozen canned interview + meta)
+                                      and the expected GAME_DESIGN.md /
+                                      AI_CREATE_GAME.md / HANDOFF.md /
+                                      project.yaml (what the web export
+                                      will be held to in GFW2+GFW4)
+  docs/Patch Notes/v0.9.12_PATCH_NOTES.md   the release notes + owner steps
+  version/v0.9.11/gameforge-gfw1-0.9.11-preupdate.zip
+                                      the pre-update backup: the 0.9.11
+                                      copies of exactly the files this
+                                      delivery replaces (the rollback
+                                      point, per the delivery rules)
 
 CHANGED FILES:
-  build/gameforge.py            the 0.9.11 docstring entry
-  build/gameforge_core.py       G5's link-check core (ref_of / walk_refs /
-                                  resolve_ref / check_refs); APP_VERSION
-                                  0.9.11
-  build/gameforge_editor.py     the learned linked drop-downs; the
-                                  broken-link red rows + status bar + log;
-                                  the Layout-tab routing; the field editors
-                                  connect through bound methods
-                                  (check_flipped / text_typed / commit_edit)
-  build/gameforge_assets.py     the animation previewer (one clock per
-                                  window, bound-method timeout, stops on
-                                  leave/close); asset_docs allows an empty
-                                  families/models/statics; every panel
-                                  button connects through panel_button
-  build/gameforge_build.py      the Browse buttons and the streamed output
-                                  connect through bound methods
-                                  (browse_clicked / proc_out / proc_err)
-  build/gameforge_newgame.py    the wizard's question widgets connect
-                                  through bound methods (user_touched) and
-                                  the completeness relays are plain
-                                  signal-to-signal
-  build/gameforge_window.py     Main gains LayoutMixin (5th) + the Layout
-                                  canvas; closeEvent stops the clock
-  tests/test_rt_realdata.py     the expected RT tree gains the Layout tab
-                                  (13 tabs)
-  README.md                     the editor-tools section; the Limits lines
-                                  (linked dropdowns, Layout conventions);
-                                  the 0.9.11 suite line
-  CHANGELOG.md                  the 0.9.11 entry
-  version.txt                   v0.9.11
-  docs/Repo Tree Table Of Contents.txt  +gameforge_layout.py +test_g5.py
-                                  +the 0.9.11 rows +version/v0.9.10/; the
-                                  G5 notes on the changed modules; stamps
-  DELETE.txt                    THIS — nothing to delete (kept so the
-                                  extract step is uniform)
-  MANIFEST.txt                  THIS
-
-THE CRASH FIX (in every changed module): panel/editor widgets used to
-connect signals to lambdas capturing the window; the tree's clear()
-C++-deletes those widgets at every tab switch and selection, and the
-connection's Python callable outlived its sender as a zombie that held
-the window — a later event loop (a build's QProcess stream) then
-aborted the process with a Bus error. Reproduced standalone, bisected
-to the captured lambda, and fixed by connecting bound methods only
-(Qt cleans up QObject-to-QObject connections itself). The two
-regression tests in test_g5.py abort the interpreter on the old wiring
-and pass on the new.
+  build/gameforge_newgame.py   GFW1: clean_name() (line breaks and
+                               control characters stripped before any
+                               name reaches project.yaml, the documents
+                               or a save key; normal names unchanged);
+                               sanitize_name() hardened through it;
+                               build_project_yaml() extracted from
+                               create_project (same text) so the
+                               fixtures can pin it
+  build/gameforge.py           the 0.9.12 docstring entry
+  build/gameforge_core.py      APP_VERSION 0.9.12
+  README.md                    the mirror + the GameForge Web series in
+                               the wizard section; the 0.9.12 intro and
+                               suite lines
+  CHANGELOG.md                 the 0.9.12 entry
+  version.txt                  v0.9.12
+  docs/Repo Tree Table Of Contents.txt  +shared/ +tools/ +test_gfw1.py
+                               +tests/fixtures/gfw1/ +the 0.9.12 rows
+                               +version/v0.9.11/; stamps
+  DELETE.txt                   THIS — nothing to delete (kept so the
+                               extract step is uniform)
+  MANIFEST.txt                 THIS
 
 TEST RESULTS (headless Linux — Python 3.12.16, PySide6 6.12.1,
 ruamel.yaml 0.19.1, pytest 9.0.2):
-  Without a Rogue Tyrants copy (plan v3 gate):  120 passed, 5 skipped.
-  With GF_RT_SETTINGS at a copy of the game's
-  settings/ (11 files round-trip byte-for-byte,
-  the exact tree grouping + the new Layout tab): 125 passed.
-  .exe build + Windows manual check: NOT VERIFIED (no packaging change
-  — only source; rebuild at leisure).
+  Without a Rogue Tyrants copy (plan v3 gate):  134 passed, 5 skipped.
+  With GF_RT_SETTINGS at a copy of the game's settings
+  (11 files round-trip byte-for-byte):          139 passed.
+  The wizard's generated documents for the canned fixture interview are
+  byte-identical to 0.9.11's output (the fixture was generated from the
+  builders post-change; the existing 0.9.11 wizard/engine suites pass
+  unchanged).
+  .exe build + Windows manual check: NOT VERIFIED (source-level changes
+  only; rebuild at leisure).
+
+NEXT (per the approved GFW0 sequencing): GFW3 — the versioned
+base-project package; then GFW2+GFW4 as one slice (the site + the
+browser export, held to tests/fixtures/gfw1/).

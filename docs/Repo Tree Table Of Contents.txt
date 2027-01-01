@@ -1,5 +1,5 @@
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-GAMEFORGE · 0.9.11 · REPO TREE TABLE OF CONTENTS
+GAMEFORGE · 0.9.12 · REPO TREE TABLE OF CONTENTS
 GameForge is the owner's no-code desktop editor (PySide6 + ruamel.yaml) for the
 YAML data + the asset manifests of CRITICAL ELEMENTS: ROGUE TYRANTS — and for any
 folder of block-style YAML data. This is its repository table of contents: every
@@ -18,7 +18,7 @@ in the repo so the packaged .exe is always one clone away. Transient caches
 ══════════════════════════════════════════════════════════════════════════════════════════════════
 PATH                                                                WHAT LIVES HERE
 AI_CODER.md                                                         the guide for AI coding assistants working via GameForge
-CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.9.11)
+CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.9.12)
 GameForge.exe                                                       the packaged Windows executable (PyInstaller onefile) — the root
                                                                     copy of dist\GameForge.exe, refreshed by build_exe.bat
 .gitignore                                                          the caches and runtime state that never ship —
@@ -38,7 +38,7 @@ requirements.txt                                                    the tested d
 pytest.ini                                                          the test suite's config, at the repo root so `python -m pytest`
                                                                     finds testpaths and -x — returned to the root at 0.9.4 (the
                                                                     reorganization had moved it into build/, where pytest never looks)
-version.txt                                                         the current version stamp (v0.9.11)
+version.txt                                                         the current version stamp (v0.9.12)
 build/                                                              the editor's source and build tooling — the 0.9.4 reorganization
                                                                     layout: the six modules live here
 build/gameforge.py                                                  the entry point — `py build\gameforge.py docs\sample` starts the
@@ -84,7 +84,11 @@ build/gameforge_newgame.py                                          the New game
                                                                     truth), the pure builders (GAME_DESIGN.md,
                                                                     AI_CREATE_GAME.md, create_project) and
                                                                     NewGameMixin — the wizard interview that
-                                                                    creates the plan-v3 project layout
+                                                                    creates the plan-v3 project layout;
+                                                                    GFW1 (0.9.12): clean_name hardening (a
+                                                                    multi-line name is one line before it
+                                                                    reaches anything) + build_project_yaml()
+                                                                    extracted for the parity fixtures
 build/gameforge_window.py                                           the Main window — the menu bar (0.9.9: File/Edit/Assets/Game/View/Help,
                                                                     every action one shared QAction) + the slim loop toolbar, the tabs,
                                                                     the splitter, the output dock, the discard guard; assembles the
@@ -125,6 +129,12 @@ engine/js/loop.js                                                   the once-eve
 engine/css/base.css                                                 the 16:9 stage/frame letterbox + theme variables -
                                                                     every color and font rides {{theme.*}} tokens (the
                                                                     engine half of [SEC-02.1])
+shared/                                                             the desktop/web shared definitions (GFW1, 0.9.12)
+shared/new_game_questions.json                                       the wizard's question bank as portable JSON —
+                                                                    the mirror tools/export_questionnaire.py
+                                                                    generates; the website (GFW2) renders the
+                                                                    identical interview from it; never
+                                                                    hand-edited (a suite check fails on drift)
 starter/                                                            the starter template (G2) - a working clicker every New game…
                                                                     project ships as; the AI (or the owner) turns it into the
                                                                     designed game
@@ -158,6 +168,7 @@ docs/Patch Notes/v0.9.8_PATCH_NOTES.md                              the 0.9.8 AI
 docs/Patch Notes/v0.9.9_PATCH_NOTES.md                              the 0.9.9 menu-bar organization release notes
 docs/Patch Notes/v0.9.10_PATCH_NOTES.md                             the 0.9.10 G1 decouple release notes
 docs/Patch Notes/v0.9.11_PATCH_NOTES.md                             the 0.9.11 G5 editor-tools release notes
+docs/Patch Notes/v0.9.12_PATCH_NOTES.md                             the 0.9.12 GFW1 questionnaire-mirror release notes
 docs/sample/                                                        a sample YAML folder to try the editor standalone (moved under docs/
                                                                     by the reorganization)
 docs/sample/characters.yaml                                         the sample roster entry (hero)
@@ -199,10 +210,28 @@ tests/test_g5.py                                                    the G5 edito
                                                                     animation previewer, the Layout tab, and the
                                                                     zombie-connection regressions (the mid-session
                                                                     abort, fixed by bound-method connections)
+tests/test_gfw1.py                                                   the GFW1 questionnaire-mirror suite (0.9.12) — the
+                                                                    JSON/bank sync, the web-renderable
+                                                                    guarantees, the name hardening, the
+                                                                    builder-fixture parity, the exporter CLI
+tests/fixtures/gfw1/                                                the GFW1 parity fixtures (0.9.12) — a frozen
+                                                                    canned interview and the exact document
+                                                                    bytes the builders produce from it; the
+                                                                    set the web export (GFW2+GFW4) is held to
+tests/fixtures/gfw1/answers.json                                      the frozen answers + meta (the mining clicker)
+tests/fixtures/gfw1/GAME_DESIGN.md                                    the expected interview record
+tests/fixtures/gfw1/AI_CREATE_GAME.md                                 the expected AI brief
+tests/fixtures/gfw1/HANDOFF.md                                        the expected handoff prompt
+tests/fixtures/gfw1/project.yaml                                      the expected project file
 tests/test_rt_realdata.py                                           the optional real-data gate — runs against a copy of the Rogue
                                                                     Tyrants settings when GF_RT_SETTINGS points at one; skips with a
                                                                     reason otherwise; 0.9.11: the expected tree gains
                                                                     the Layout tab
+tools/                                                              the maintainer tooling (GFW1, 0.9.12)
+tools/export_questionnaire.py                                       writes shared/new_game_questions.json from the
+                                                                    Python bank — the bank is the authority, the
+                                                                    JSON the mirror; run it after any bank
+                                                                    change (the suite enforces it)
 version/                                                            the release archives — one folder per shipped version (the owner's
                                                                     known-good snapshots; the pre-update backups the plan's delivery
                                                                     rules call for)
@@ -218,7 +247,11 @@ version/v0.9.10/                                                     the pre-upd
                                                                     0.9.10 copies of exactly the files it replaces —
                                                                     the rollback point)
 version/v0.9.10/gameforge-g5-0.9.10-preupdate.zip                    the zip that holds those 0.9.10 copies
+version/v0.9.11/                                                     the pre-update backup of the 0.9.12 GFW1 delivery (the
+                                                                    0.9.11 copies of exactly the files it replaces —
+                                                                    the rollback point)
+version/v0.9.11/gameforge-gfw1-0.9.11-preupdate.zip                  the zip that holds those 0.9.11 copies
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-95 paths mapped (80 files, 15 folders) — hand-maintained: update this map in the
-same commit that changes the tree · GameForge 0.9.11 · 2027-01-01
+108 paths mapped (89 files, 19 folders) — hand-maintained: update this map in the
+same commit that changes the tree · GameForge 0.9.12 · 2027-01-01
 ══════════════════════════════════════════════════════════════════════════════════════════════════

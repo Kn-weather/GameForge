@@ -1,0 +1,136 @@
+{
+  "meta": {
+    "date": "2026-12-31",
+    "gf": "0.9.11"
+  },
+  "answers": {
+    "name": [
+      "Kin's Deep Rock",
+      true
+    ],
+    "genre": [
+      "Idle / clicker",
+      true
+    ],
+    "loop": [
+      "click rocks to mine gold, buy upgrades that mine faster",
+      true
+    ],
+    "inspiration": [
+      "Mr. Mine, A Dark Room",
+      false
+    ],
+    "perspective": [
+      "2D side view",
+      false
+    ],
+    "platform": [
+      "Mobile-first",
+      true
+    ],
+    "theme": [
+      "Fantasy",
+      false
+    ],
+    "style": [
+      "Pixel art",
+      false
+    ],
+    "scope": [
+      "Small vertical slice (recommended)",
+      false
+    ],
+    "controls": [
+      "Mouse / touch",
+      false
+    ],
+    "mechanics": [
+      "click, upgrades, boss rock",
+      true
+    ],
+    "win": [
+      "mine the legendary core",
+      false
+    ],
+    "lose": [
+      "",
+      false
+    ],
+    "world": [
+      "Single screen",
+      false
+    ],
+    "entities": [
+      "a boss rock",
+      true
+    ],
+    "economy": [
+      "gold",
+      true
+    ],
+    "progression": [
+      "5 pickaxe tiers",
+      true
+    ],
+    "save": [
+      "Browser localStorage",
+      false
+    ],
+    "story": [
+      "",
+      false
+    ],
+    "audio": [
+      "Sound effects + music",
+      false
+    ],
+    "difficulty": [
+      "Fixed difficulty curve",
+      false
+    ],
+    "hook": [
+      "the rock fights back",
+      true
+    ],
+    "first5": [
+      "first click pays gold, first upgrade within a minute",
+      true
+    ],
+    "idle_source": [
+      "Clicking + automatic per-second income",
+      false
+    ],
+    "idle_offline": [
+      "Yes — capped offline earnings",
+      false
+    ],
+    "idle_prestige": [
+      "No prestige (keep it small)",
+      false
+    ],
+    "idle_curves": [
+      "Standard curve (~x1.15 cost per level)",
+      false
+    ],
+    "gf_editable": [
+      "Everything stable (recommended)",
+      false
+    ],
+    "assets": [
+      "Placeholder art (the AI generates simple assets)",
+      false
+    ],
+    "offline": [
+      "Fully offline after load",
+      false
+    ],
+    "creative": [
+      "Collaborative — suggest, wait for approval",
+      false
+    ],
+    "testing": [
+      "Automated checks + manual play (recommended)",
+      false
+    ]
+  }
+}

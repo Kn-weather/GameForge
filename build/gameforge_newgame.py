@@ -32,6 +32,8 @@ Three pieces:
   with the fresh build + an honest report) is part of the prompt.
 """
 import datetime
+import re
+import unicodedata
 from pathlib import Path
 
 from PySide6.QtCore import QUrl
@@ -232,10 +234,23 @@ def genre_stage_of(genre):
 
 # ═══════════════════════════ the pure builders ════════════════════════════
 
+def clean_name(name):
+    """The display name as one line — line breaks (incl. the Unicode
+    separators) become a space and every other control character is
+    removed. GFW1 (0.9.12): a pasted multi-line name can never reach
+    project.yaml, the generated documents or a save key; for every
+    normal name this is the name unchanged."""
+    s = re.sub(r"[\r\n\t\x85\u2028\u2029]+", " ", str(name))
+    return "".join(ch for ch in s if unicodedata.category(ch) != "Cc")
+
+
 def sanitize_name(name):
-    """A Windows-and-git-safe folder name from the game name."""
+    """A Windows-and-git-safe folder name from the game name. GFW1
+    (0.9.12): control characters are stripped first (via clean_name) —
+    a web form can never smuggle a line break into a path or a save
+    key; the rest of the behavior is unchanged."""
     bad = '<>:"/\\|?*'
-    out = "".join(("-" if c in bad else c) for c in name.strip())
+    out = "".join(("-" if c in bad else c) for c in clean_name(name).strip())
     while "  " in out:
         out = out.replace("  ", " ")
     return out.strip(" .") or "my-game"
@@ -285,7 +300,7 @@ def build_design_md(answers, meta):
     """GAME_DESIGN.md — the interview record: every question and answer, the
     accepted defaults marked, the fixed standards listed. The reference every
     future update session reads first."""
-    name = _val(answers, "name") or "Untitled game"
+    name = clean_name(_val(answers, "name")) or "Untitled game"
     genre = _val(answers, "genre")
     lines = [f"# {name} — Game Design Record", "",
              _meta_line(meta), "",
@@ -337,7 +352,7 @@ run on Loop.start. engine/ and build.py stay untouched."""
 def build_prompt_md(answers, meta):
     """AI_CREATE_GAME.md — the exported prompt: a complete, self-contained
     brief for any AI coding assistant, generated from the interview."""
-    name = _val(answers, "name") or "Untitled game"
+    name = clean_name(_val(answers, "name")) or "Untitled game"
     a = lambda qid: (_val(answers, qid).strip() or "*(not answered)*")
     genre = _val(answers, "genre")
     gs = genre_stage_of(genre)
@@ -546,8 +561,9 @@ and takes over the edit → Build → Play loop.
 
 def build_handoff_md(name):
     """HANDOFF.md for one project — the upload prompt + the working
-    contract, addressed to the AI."""
-    return HANDOFF_TEMPLATE.replace("__NAME__", name)
+    contract, addressed to the AI. GFW1 (0.9.12): the name is cleaned to
+    one line — a multi-line name can never break the document."""
+    return HANDOFF_TEMPLATE.replace("__NAME__", clean_name(name))
 
 
 def _project_name(root):
@@ -604,6 +620,21 @@ def _copy_tree(src, dst):
     shutil.copytree(src, dst, dirs_exist_ok=True)
 
 
+def build_project_yaml(name):
+    """project.yaml for one new project — the text create_project writes.
+    GFW1 (0.9.12): extracted from create_project so the web-parity
+    fixtures can pin it; the text itself is unchanged (the caller passes
+    a clean_name — one line, no control characters)."""
+    return ("# GameForge project file — created by the New Game wizard.\n"
+            "# The format is specified in engine/FORMAT.md (the GameForge project format).\n"
+            f"name: {_sq(name)}\n"
+            "version: 'v0.1.0'\n"
+            "settings: 'settings'\n"
+            "build_command: 'python build.py'\n"
+            "build_folder: '.'\n"
+            "play_file: 'index.html'\n")
+
+
 def create_project(answers, meta, template=None):
     """Create the plan-v3 project layout under answers['location']/name and
     write the generated files. With the G2 template available (the repo's
@@ -613,7 +644,7 @@ def create_project(answers, meta, template=None):
     it into the designed game. Returns the project path. Raises OSError
     (incl. FileExistsError) — the caller shows the message."""
     location = Path(_val(answers, "location"))
-    name = _val(answers, "name")
+    name = clean_name(_val(answers, "name"))    # GFW1: one line, always
     root = location / sanitize_name(name)
     root.mkdir(parents=True, exist_ok=False)
     tpl = template if template is not None else template_root()
@@ -652,15 +683,7 @@ def create_project(answers, meta, template=None):
         LOG.warning("new_game", detail="engine template not found - the project has the bare "
                                       "layout (no build.py); run from the repo, or copy engine/ "
                                       "+ starter/ in by hand")
-    (root / "project.yaml").write_text(
-        "# GameForge project file — created by the New Game wizard.\n"
-        "# The format is specified in engine/FORMAT.md (the GameForge project format).\n"
-        f"name: {_sq(name)}\n"
-        "version: 'v0.1.0'\n"
-        "settings: 'settings'\n"
-        "build_command: 'python build.py'\n"
-        "build_folder: '.'\n"
-        "play_file: 'index.html'\n", encoding="utf-8")
+    (root / "project.yaml").write_text(build_project_yaml(name), encoding="utf-8")
     (root / "GAME_DESIGN.md").write_text(build_design_md(answers, meta), encoding="utf-8")
     (root / "AI_CREATE_GAME.md").write_text(build_prompt_md(answers, meta), encoding="utf-8")
     (root / "HANDOFF.md").write_text(build_handoff_md(name), encoding="utf-8")
