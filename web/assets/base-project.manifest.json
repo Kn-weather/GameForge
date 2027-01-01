@@ -1,7 +1,7 @@
 {
   "package": "base-project.v1.zip",
   "template_version": 1,
-  "gameforge_version": "0.9.16",
+  "gameforge_version": "0.9.17",
   "format_fingerprint": "sha256:87c7920334fcac0fe6e746fc298f98cc9b215f077c8ee1653c0a70cba92104db",
   "save_key_template": "gameforge_starter_clicker_v1",
   "build_date": "2027-01-01",

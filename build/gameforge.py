@@ -168,6 +168,15 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      byte for byte (all 22), the base package SHA-256 verifies over
      HTTPS, a real download produces the correct project zip, no page
      errors.
+0.9.17 (GFW5+GFW6, the close-out): the owner's passes - the Windows
+     release checklist (launch, open, create, build + play, the handoff
+     zip) and the owner browser pass (Edge, Android Chrome, iPhone
+     Safari), both reported every step passed on 2027-01-02. The
+     compatibility matrix is five for five. The site's desktop-download
+     section flips to verified: the record names the checklist and the
+     date, and the download pins the verified release tag
+     (releases/tag/v0.9.16, never releases/latest). No editor code
+     changed - the 0.9.16 exe remains the latest Windows build.
 """
 
 import sys

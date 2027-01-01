@@ -1,5 +1,5 @@
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-GAMEFORGE · 0.9.16 · REPO TREE TABLE OF CONTENTS
+GAMEFORGE · 0.9.17 · REPO TREE TABLE OF CONTENTS
 GameForge is the owner's no-code desktop editor (PySide6 + ruamel.yaml) for the
 YAML data + the asset manifests of CRITICAL ELEMENTS: ROGUE TYRANTS — and for any
 folder of block-style YAML data. This is its repository table of contents: every
@@ -18,7 +18,7 @@ in the repo so the packaged .exe is always one clone away. Transient caches
 ══════════════════════════════════════════════════════════════════════════════════════════════════
 PATH                                                                WHAT LIVES HERE
 AI_CODER.md                                                         the guide for AI coding assistants working via GameForge
-CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.9.16)
+CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.9.17)
 GameForge.exe                                                       the packaged Windows executable (PyInstaller onefile) — the root
                                                                     copy of dist\GameForge.exe, refreshed by build_exe.bat
 .gitignore                                                          the caches and runtime state that never ship —
@@ -38,7 +38,7 @@ requirements.txt                                                    the tested d
 pytest.ini                                                          the test suite's config, at the repo root so `python -m pytest`
                                                                     finds testpaths and -x — returned to the root at 0.9.4 (the
                                                                     reorganization had moved it into build/, where pytest never looks)
-version.txt                                                         the current version stamp (v0.9.16)
+version.txt                                                         the current version stamp (v0.9.17)
 .github/workflows/                                                  the repo's CI/CD (GFW7, 0.9.16)
 .github/workflows/deploy-web.yml                                    the GameForge Web deployment — GitHub's
                                                                     branch deployment only offers root or
@@ -155,14 +155,11 @@ starter/settings/balance.yaml                                       click, crit,
 starter/settings/upgrades.yaml                                      the five starter upgrades - adding one is a
                                                                     YAML entry, no code
 docs/Repo Tree Table Of Contents.txt                                this map — every path in the repo, hand-maintained
-docs/Update Plans.doc                                               the plan this work follows (plan v3: GameForge as a
-                                                                    standalone engine and editor for 2D HTML5 clicker and
-                                                                    roguelite games — C0 … G5, then 1.0)
-docs/Update Plans v0.9.4 archived.docx                              the plan v2 archive (stabilize, then grow — S0 … E5;
-                                                                    closed at 0.9.4, its E2 ruling recorded at 0.9.5)
-docs/GameForge_E2_Section_Classification.docx                       the E2 section classification — the approved record
-                                                                    (5 engine, 14 game, 24 mixed; owner ruling applied)
-docs/GameForge_S0-1_fresh_run_output.txt                            the recorded S0 step-1 baseline run (the fresh-run evidence)
+docs/Update Plans.odt                                               the plan this work follows (plan v4: the roadmap to 1.0 —
+                                                                    the RE/VE/AP/AH/R series; plan v3 closed at 0.9.16 and the
+                                                                    GFW web series with it, both archived in docs/old plans/)
+docs/GameForge-1.0-Roadmap.md                                       the plan v4 roadmap as markdown — the same content as the
+                                                                    odt, readable in the repo and on GitHub
 docs/Ai Handoff output.txt                                          the z.ai session's plan output from the Test Game build — the G4
                                                                     record (an AI read the handoff and proposed this plan before coding)
 docs/Ai Handoff.txt                                                 the owner's verified handoff prompt — the text HANDOFF.md (0.9.8)
@@ -181,13 +178,19 @@ docs/Patch Notes/v0.9.13_PATCH_NOTES.md                             the 0.9.13 G
 docs/Patch Notes/v0.9.14_PATCH_NOTES.md                             the 0.9.14 GFW2+GFW4 website release notes
 docs/Patch Notes/v0.9.15_PATCH_NOTES.md                             the 0.9.15 GFW6 browser-matrix release notes
 docs/Patch Notes/v0.9.16_PATCH_NOTES.md                             the 0.9.16 GFW7 deployment release notes
+docs/Patch Notes/v0.9.17_PATCH_NOTES.md                             the 0.9.17 GFW5+GFW6 close-out release notes — the owner's
+                                                                    Windows checklist and browser passes, the site flip to verified
 docs/sample/                                                        a sample YAML folder to try the editor standalone (moved under docs/
                                                                     by the reorganization)
 docs/sample/characters.yaml                                         the sample roster entry (hero)
 docs/sample/pets.yaml                                               the sample companion entries (wolf, golem)
-docs/old plans/                                                     the retired docs — the plan v2 archive and the E2 classification
-                                                                    records (superseded by the approved E2 ruling)
+docs/old plans/                                                     the retired docs — the plan v2 + v3 archives, the GFW web plan,
+                                                                    and the E2 classification records
 docs/old plans/Update Plans v0.9.4 archived.docx                    plan v2 (stabilize, then grow) — closed at 0.9.4
+docs/old plans/Update Plans v3 Archived.doc                         plan v3 (the standalone engine and editor, S0 … G5) —
+                                                                    closed at 0.9.16 (the GFW web series followed it)
+docs/old plans/GameForge New Game Web Update Plans Archived.doc     the GFW web-series plan (GFW0 … GFW7) — the series completed
+                                                                    at 0.9.17 (GFW5+GFW6, the owner's verified passes)
 docs/old plans/GameForge_E2_Section_Classification.docx             the E2 report as delivered (pre-ruling)
 docs/old plans/GameForge_E2_Section_Classification_APPROVED.docx    the approved E2 record — the owner's ruling applied
                                                                     (5 engine / 14 game / 24 mixed)
@@ -259,6 +262,11 @@ tests/test_gfw2_4.py                                                 the GFW2+GF
                                                                     create_project byte for byte, the
                                                                     interview semantics, persistence, and
                                                                     the desktop/phone layout
+tests/test_gfw5.py                                                  the GFW5 close-out suite (0.9.17) — the site's Windows state
+                                                                    flipped to verified (the checklist + date recorded, both
+                                                                    version rows labeled), the download pinned to the verified
+                                                                    release tag (never releases/latest), and the README's record
+                                                                    of both completed passes
 tests/test_rt_realdata.py                                           the optional real-data gate — runs against a copy of the Rogue
                                                                     Tyrants settings when GF_RT_SETTINGS points at one; skips with a
                                                                     reason otherwise; 0.9.11: the expected tree gains
@@ -318,6 +326,10 @@ version/v0.9.15/                                                     the pre-upd
                                                                     0.9.15 copies of exactly the files it replaces —
                                                                     the rollback point)
 version/v0.9.15/gameforge-gfw7-0.9.15-preupdate.zip                 the zip that holds those 0.9.15 copies
+version/v0.9.16/                                                    the pre-update backup of the 0.9.17 GFW5+GFW6 close-out
+                                                                    delivery (the 0.9.16 copies of exactly the files it
+                                                                    replaces — the rollback point)
+version/v0.9.16/gameforge-gfw56-0.9.16-preupdate.zip                the zip that holds those 0.9.16 copies
 web/                                                                the GameForge Web static site (GFW2+GFW4,
                                                                     0.9.14): no framework, no build step, no
                                                                     backend — the New Game interview + the
@@ -368,6 +380,6 @@ web/assets/base-project.manifest.json                               the package'
                                                                     the save-key template, build date, SHA-256,
                                                                     file count
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-136 paths mapped (108 files, 27 folders) — hand-maintained: update this map in the
-same commit that changes the tree · GameForge 0.9.16 · 2027-01-01
+140 paths mapped (111 files, 28 folders) — hand-maintained: update this map in the
+same commit that changes the tree · GameForge 0.9.17 · 2027-01-02
 ══════════════════════════════════════════════════════════════════════════════════════════════════
