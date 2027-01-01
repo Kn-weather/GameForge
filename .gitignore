@@ -1,0 +1,9 @@
+# Python caches — never ship (GitHub Desktop respects this on every push)
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Editor runtime state — lives in the user folder, never in the repo
+GameForgeBackups/
+logs/
+*.tmp

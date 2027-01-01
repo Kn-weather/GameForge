@@ -18,7 +18,7 @@ BACKUPS = Path.home() / "GameForgeBackups"
 CONFIG = HOME / "config.yaml"
 PROFILES = HOME / "profiles"
 LOGS = HOME / "logs"
-APP_VERSION = "0.9.9"
+APP_VERSION = "0.9.10"
 
 # ── the {dotted.ref} dialect: some games read bare refs as values ───────────
 REF_RX = re.compile(r"\{([a-z0-9_]+(?:\.[a-z0-9_]+){2})\}")
@@ -127,8 +127,11 @@ class Doc:
 
 class Profile:
     """Per-folder settings, stored OUTSIDE the game folder (a stray file there
-    can break a game's repo hygiene). Auto-detects the common layout:
-    a settings folder whose parent holds build.py + index.html."""
+    can break a game's repo hygiene). Auto-detects the project: since 0.9.10
+    (G1) a project.yaml beside the settings folder is authoritative — the
+    GameForge project format every New game… project and every engine-built
+    game carries; the old build.py + index.html heuristic remains the
+    fallback (Rogue Tyrants has no project.yaml)."""
     def __init__(self, folder):
         self.folder = folder
         self.load_error = ""
@@ -139,7 +142,23 @@ class Profile:
         self.load()
     def detect(self):
         parent = self.folder.parent
-        if (parent / "build.py").is_file():
+        pj = parent / "project.yaml"
+        if pj.is_file():
+            try:
+                d = yaml.load(pj.read_text(encoding="utf-8")) or {}
+            except Exception:
+                d = {}
+            if isinstance(d.get("name"), str) and d["name"]:
+                self.game = d["name"]
+            if isinstance(d.get("build_command"), str) and d["build_command"]:
+                self.build_cmd = d["build_command"]
+            if isinstance(d.get("build_folder"), str) and d["build_folder"]:
+                self.build_dir = str(parent / d["build_folder"])
+            if isinstance(d.get("play_file"), str) and d["play_file"]:
+                self.play = str(parent / d["play_file"])
+            if not self.build_dir:
+                self.build_dir = str(parent)
+        elif (parent / "build.py").is_file():
             self.game = parent.name
             self.build_dir = str(parent)
             self.build_cmd = "python build.py"

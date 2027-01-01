@@ -89,6 +89,15 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      New: View -> Build output reopens a closed output panel (it used to
      be one-way), and Help -> About GameForge shows the version and the
      repo. No editor behavior, data format, profile or backup changed.
+0.9.10 (G1, plan v3): the decouple - the editor reads the GameForge
+     project format. Profile.detect() takes project.yaml (beside the
+     settings folder) as the authoritative project source, the build.py
+     heuristic remaining the fallback for Rogue Tyrants; the Assets page
+     opens for any project declaring the manifests (graphics.yaml
+     sprites: and/or audio.yaml audio: - sprites.yaml optional, grouping
+     only), audio grouping by the channels the cues declare; each
+     manifest stands alone, a misshapen one named on the status bar. The
+     recurring cache commits are stopped at the root by .gitignore.
 """
 
 import sys

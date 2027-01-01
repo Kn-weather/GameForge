@@ -77,19 +77,28 @@ class AssetsMixin:
     def doc_by_name(self, name):
         return next((d for d in self.docs if d.path.name == name and not d.error), None)
     def asset_docs(self):
-        """(graphics, audio, sprites) — the three files the Assets page reads.
-        All three must parse AND carry the game's manifest shape, or the page
-        doesn't open (C1/C5: a broken or foreign-shaped manifest is the YAML
-        tabs' problem to fix, with the build's error to guide)."""
+        """(graphics, audio, sprites) — the manifests the Assets page reads.
+        G1 (0.9.10): the page opens for ANY GameForge-format project —
+        graphics.yaml (a sprites: group of rows) and/or audio.yaml (an
+        audio: group of rows), at least one present and well-shaped.
+        sprites.yaml (families/models/statics) is optional: present, it
+        turns on the family/model/static grouping (Rogue Tyrants' shape);
+        absent, sprite keys list flat and everything still swaps. A member
+        can be None — every reader guards. A broken or foreign-shaped
+        manifest still means no page (C1/C5: that is the YAML tabs'
+        problem to fix, with the build's error to guide)."""
         g, a, s = (self.doc_by_name("graphics.yaml"), self.doc_by_name("audio.yaml"),
                    self.doc_by_name("sprites.yaml"))
-        if not (g and a and s): return None
-        shape = (isinstance(g.data.get("sprites"), dict)
-                 and isinstance(a.data.get("audio"), dict)
-                 and isinstance(s.data.get("families"), dict)
-                 and isinstance(s.data.get("models"), dict)
-                 and isinstance(s.data.get("statics"), (dict, list)))
-        return (g, a, s) if shape else None
+        ok_g = g is not None and isinstance(g.data.get("sprites"), dict)
+        ok_a = a is not None and isinstance(a.data.get("audio"), dict)
+        if not (ok_g or ok_a):
+            return None
+        ok_s = s is None or (isinstance(s.data.get("families"), dict)
+                             and isinstance(s.data.get("models"), dict)
+                             and isinstance(s.data.get("statics"), (dict, list)))
+        if not ok_s:
+            return None
+        return (g if ok_g else None, a if ok_a else None, s)
     def on_assets(self):
         return self.assets_ok and self.tabs.currentIndex() == len(self.docs)
     def repo_root(self):
@@ -104,9 +113,20 @@ class AssetsMixin:
         QMessageBox.information(self, what, f"{what} works on the YAML tabs — the Assets page "
                                             f"edits art through its own buttons.")
 
+    def _audio_channels(self, au):
+        """The channels the cues declare, music first then the rest sorted
+        (RT's music/effects order is preserved; engine games declare
+        music/sfx)."""
+        found = {str(r.get("channel")).strip() or "sfx"
+                 for r in au.values() if isinstance(r, dict)}
+        return (["music"] if "music" in found else []) + sorted(found - {"music"})
+
     def fill_assets(self, select=None):
         """The Assets tree: the manifest grouped like the game's inventory
-        docs — sprite families, party models, statics, then audio by channel."""
+        docs — sprite families, party models, statics, then audio by
+        channel. G1 (0.9.10): without sprites.yaml the families/models/
+        statics groups don't appear and sprite keys list flat; without a
+        manifest that side is simply absent."""
         trio = self.asset_docs()
         if not trio: return
         gfx, aud, spr = trio
@@ -115,7 +135,8 @@ class AssetsMixin:
             select = sel[1] if sel else None
         self.fields.clear()
         self.names.blockSignals(True); self.names.clear()
-        au, sp = aud.data["audio"], spr.data
+        au = aud.data["audio"] if aud else {}
+        sp = spr.data if spr else None
         text = self.search.text().lower()
         def leaf(parent, kind, key):
             if text and text not in key.lower(): return None
@@ -128,29 +149,36 @@ class AssetsMixin:
             item.setData(0, Qt.UserRole, ("assetgroup", kind, name))
             item.setExpanded(expanded)
             return item
-        fams = sp["families"]
-        top = group(f"Sprite families ({len(fams)})", "family")
-        for fam, block in fams.items():
-            clips = clip_map(block)
-            fit = QTreeWidgetItem(top, [f"{fam}  —  " + " ".join(
-                f"{c}({clips[c].get('frames')})" for c in clips)])
-            fit.setData(0, Qt.UserRole, ("assetgroup", "family", fam))
-            for key in frame_keys(fam, clips): leaf(fit, "frame", key)
-        models = sp["models"]
-        mtop = group(f"Party models ({len(models)})", "models")
-        for mid, m in models.items():
-            fam = display(m.get("family", ""))
-            mit = QTreeWidgetItem(mtop, [f"{mid}  —  {fam}"])
-            mit.setData(0, Qt.UserRole, ("assetgroup", "models", mid))
-            if fam in fams:
-                for key in frame_keys(fam, clip_map(fams[fam])): leaf(mit, "frame", key)
-        stats = sp["statics"]
-        stop = group(f"Statics ({len(stats)})", "statics")
-        for key in stats: leaf(stop, "static", key)
-        for ch in ("music", "effects"):
-            keys = [k for k, row in au.items() if isinstance(row, dict) and str(row.get("channel")) == ch]
-            atop = group(f"Audio · {ch} ({len(keys)})", "audio")
-            for key in keys: leaf(atop, "audio", key)
+        if sp is not None:
+            fams = sp["families"]
+            top = group(f"Sprite families ({len(fams)})", "family")
+            for fam, block in fams.items():
+                clips = clip_map(block)
+                fit = QTreeWidgetItem(top, [f"{fam}  —  " + " ".join(
+                    f"{c}({clips[c].get('frames')})" for c in clips)])
+                fit.setData(0, Qt.UserRole, ("assetgroup", "family", fam))
+                for key in frame_keys(fam, clips): leaf(fit, "frame", key)
+            models = sp["models"]
+            mtop = group(f"Party models ({len(models)})", "models")
+            for mid, m in models.items():
+                fam = display(m.get("family", ""))
+                mit = QTreeWidgetItem(mtop, [f"{mid}  —  {fam}"])
+                mit.setData(0, Qt.UserRole, ("assetgroup", "models", mid))
+                if fam in fams:
+                    for key in frame_keys(fam, clip_map(fams[fam])): leaf(mit, "frame", key)
+            stats = sp["statics"]
+            stop = group(f"Statics ({len(stats)})", "statics")
+            for key in stats: leaf(stop, "static", key)
+        elif gfx is not None:
+            keys = list(gfx.data["sprites"])
+            flat = group(f"Sprites ({len(keys)})", "sprites_flat")
+            for key in keys: leaf(flat, "static", key)
+        if au:
+            for ch in self._audio_channels(au):
+                keys = [k for k, row in au.items() if isinstance(row, dict)
+                        and (str(row.get("channel")).strip() or "sfx") == ch]
+                atop = group(f"Audio · {ch} ({len(keys)})", "audio")
+                for key in keys: leaf(atop, "audio", key)
         self.names.blockSignals(False)
         chosen = None
         if select:
@@ -164,7 +192,9 @@ class AssetsMixin:
             self.show_asset()
         self.title()
     def paint_asset(self, item, gfx, aud, key):
-        doc = aud if key in aud.data["audio"] else gfx
+        doc = aud if (aud is not None and key in aud.data["audio"]) else gfx
+        if doc is None:
+            return
         group_name = "audio" if doc is aud else "sprites"
         try: old = doc.original[group_name][key]
         except (KeyError, TypeError):
@@ -191,7 +221,12 @@ class AssetsMixin:
             self.fields.setItemWidget(r, 1, b)
         if data[0] == "assetgroup":
             kind, name = data[1], data[2]
-            if kind == "family":
+            if kind == "sprites_flat":
+                row("The sprite keys", f"{len(gfx.data['sprites'])} keys, ungrouped — sprites.yaml "
+                                       f"declares the families that group them; every key still swaps. "
+                                       f"(Adding keys needs sprites.yaml.)")
+            elif kind == "family":
+                if spr is None: return
                 if name is None:
                     row("The animation families", f"{len(spr.data['families'])} families — pick a frame to replace its art.")
                 else:
@@ -203,21 +238,26 @@ class AssetsMixin:
                                              for c in clips))
                 button("Add new key…  (a new frame for a clip)", lambda: self.add_asset_key("frame", name))
             elif kind == "models":
+                if spr is None: return
                 row("The party models", "the nine runtime ids, each bound to its pack family in sprites.yaml")
                 for mid, m in spr.data["models"].items():
                     row(" " + mid, "→ " + display(m.get("family", "")))
                 row("", "A new model binding is a sprites.yaml edit — duplicate one there.")
             elif kind == "statics":
+                if spr is None: return
                 row("The statics", f"{len(spr.data['statics'])} single-image keys — the closed catalog")
                 button("Add new key…  (a new static)", lambda: self.add_asset_key("static"))
             else:
+                if aud is None: return
                 au = aud.data["audio"]
-                for ch in ("music", "effects"):
-                    row(f"{ch} channel", f"{sum(1 for r in au.values() if isinstance(r, dict) and str(r.get('channel')) == ch)} cues")
+                for ch in self._audio_channels(au):
+                    row(f"{ch} channel", f"{sum(1 for r in au.values() if isinstance(r, dict) and (str(r.get('channel')).strip() or 'sfx') == ch)} cues")
                 button("Add new key…  (a new cue)", lambda: self.add_asset_key("audio"))
             self.fields.expandAll()
             return
         kind, key = data[1], data[2]
+        if kind == "audio" and aud is None: return
+        if kind != "audio" and gfx is None: return
         doc, group_name = (aud, "audio") if kind == "audio" else (gfx, "sprites")
         entry = doc.data[group_name].get(key)
         if entry is None:
@@ -278,6 +318,8 @@ class AssetsMixin:
         if not trio: return
         gfx, aud, spr = trio
         kind, key = sel
+        if kind == "audio" and aud is None: return
+        if kind != "audio" and gfx is None: return
         doc, group_name = (aud, "audio") if kind == "audio" else (gfx, "sprites")
         entry = doc.data[group_name].get(key)
         if entry is None:
@@ -386,13 +428,29 @@ class AssetsMixin:
         gfx, aud, spr = trio
         root = self.repo_root()
         added = None
+        # G1 (0.9.10): the shapes degrade to what the manifests support —
+        # a new frame needs sprites.yaml's families, a new static needs its
+        # closed statics catalog (both also need graphics.yaml); a new cue
+        # needs audio.yaml. A flat-sprite project (graphics.yaml without
+        # sprites.yaml) offers statics and cues only.
+        can = {"frame": spr is not None and gfx is not None,
+               "static": spr is not None and gfx is not None,
+               "audio": aud is not None}
+        labels = {"frame": "Sprite — a new frame for a family's clip",
+                  "static": "Sprite — a new static",
+                  "audio": "Audio — a new cue"}
+        if kind is not None and not can[kind]:
+            return QMessageBox.information(self, "Add new key",
+                f"That shape needs the manifest this project doesn't declare "
+                f"({'sprites.yaml' if kind != 'audio' else 'audio.yaml'}) — nothing was added.")
         if kind is None:
-            kinds = ["Sprite — a new frame for a family's clip",
-                     "Sprite — a new static",
-                     "Audio — a new cue"]
+            kinds = [labels[k] for k in ("frame", "static", "audio") if can[k]]
+            if not kinds:
+                return QMessageBox.information(self, "Add new key",
+                    "No manifest supports adding keys here.")
             pick, ok = QInputDialog.getItem(self, "Add new key", "What kind of asset?", kinds, 0, False)
             if not ok: return
-            kind = ("frame" if pick == kinds[0] else "static" if pick == kinds[1] else "audio")
+            kind = next(k for k, v in labels.items() if v == pick)
         if kind == "frame":
             fams = list(spr.data["families"])
             if fam is None or fam not in fams:

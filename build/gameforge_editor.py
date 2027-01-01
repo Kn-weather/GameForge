@@ -59,14 +59,29 @@ class EditorMixin:
         self.tabs.blockSignals(True)
         while self.tabs.count(): self.tabs.removeTab(0)
         for d in self.docs: self.tabs.addTab(d.path.stem.replace("_", " ").title() + (" (error)" if d.error else ""))
-        # 0.9: the Assets page rides on the game's three asset files — the
-        # two manifests + the catalog — and needs the game root beside them
-        if self.asset_docs() and (folder.parent / "build.py").is_file():
+        # 0.9: the Assets page rides on the game's asset manifests and needs
+        # the game root beside them. G1 (0.9.10): the root marker is the
+        # GameForge project format — project.yaml OR build.py (the RT layout)
+        # and the manifests are graphics.yaml and/or audio.yaml (sprites.yaml
+        # optional: it groups, it doesn't gate).
+        parent = folder.parent
+        is_project = (parent / "project.yaml").is_file() or (parent / "build.py").is_file()
+        if self.asset_docs() and is_project:
             self.assets_ok = True
             self.tabs.addTab("Assets")
-        elif (folder.parent / "build.py").is_file() and \
-             {d.path.name for d in self.docs if not d.error} >= {"graphics.yaml", "audio.yaml", "sprites.yaml"}:
-            self.statusBar().showMessage("The Assets page is off: graphics/audio/sprites are present but not the game's manifest shape.", 10000)
+            # G1: each manifest stands alone — a present-but-misshapen one is
+            # called out by name, never silently skipped
+            for fname, group in (("graphics.yaml", "sprites"), ("audio.yaml", "audio")):
+                d = self.doc_by_name(fname)
+                if d is not None and not isinstance(d.data.get(group), dict):
+                    self.statusBar().showMessage(
+                        f"{fname} is present but not the manifest shape (a {group}: group of rows) — "
+                        f"its side of the Assets page is off.", 10000)
+                    LOG.warning("assets", file=fname,
+                                detail="wrong manifest shape — this side of the Assets page is off")
+        elif is_project and \
+             {d.path.name for d in self.docs if not d.error} & {"graphics.yaml", "audio.yaml"}:
+            self.statusBar().showMessage("The Assets page is off: graphics/audio are present but not the manifest shape (a sprites:/audio: group of rows).", 10000)
             LOG.warning("assets", detail="Assets page disabled — the manifest shape check failed")
         self.tabs.blockSignals(False); self.fill_list()
         try:

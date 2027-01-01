@@ -1,5 +1,5 @@
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-GAMEFORGE · 0.9.9 · REPO TREE TABLE OF CONTENTS
+GAMEFORGE · 0.9.10 · REPO TREE TABLE OF CONTENTS
 GameForge is the owner's no-code desktop editor (PySide6 + ruamel.yaml) for the
 YAML data + the asset manifests of CRITICAL ELEMENTS: ROGUE TYRANTS — and for any
 folder of block-style YAML data. This is its repository table of contents: every
@@ -21,6 +21,9 @@ AI_CODER.md                                                         the guide fo
 CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.9.6)
 GameForge.exe                                                       the packaged Windows executable (PyInstaller onefile) — the root
                                                                     copy of dist\GameForge.exe, refreshed by build_exe.bat
+.gitignore                                                          the caches and runtime state that never ship —
+                                                                    stops GitHub Desktop's commit-everything sweep from
+                                                                    re-committing __pycache__ (0.9.10)
 How_to_Hand_Your_Game_to_an_AI.md                                   the AI handoff guide — the one-click flow (0.9.8), the manual
                                                                     prompt, and where GameForge re-enters
 MANIFEST.txt                                                        the 0.9.7 delivery manifest (the G2 zip's file list and test
@@ -132,6 +135,7 @@ docs/Patch Notes/v0.9.6_PATCH_NOTES.md                              the 0.9.6 Ne
 docs/Patch Notes/v0.9.7_PATCH_NOTES.md                              the 0.9.7 G2 engine + starter release notes
 docs/Patch Notes/v0.9.8_PATCH_NOTES.md                              the 0.9.8 AI handoff release notes
 docs/Patch Notes/v0.9.9_PATCH_NOTES.md                              the 0.9.9 menu-bar organization release notes
+docs/Patch Notes/v0.9.10_PATCH_NOTES.md                             the 0.9.10 G1 decouple release notes
 docs/sample/                                                        a sample YAML folder to try the editor standalone (moved under docs/
                                                                     by the reorganization)
 docs/sample/characters.yaml                                         the sample roster entry (hero)
@@ -165,6 +169,9 @@ tests/test_newgame.py                                               the New Game
 tests/test_engine.py                                                the G2 engine suite - the dialect, refs, tokens,
                                                                     assets (each failure mode names its key) and the
                                                                     wizard-made project through the real builder
+tests/test_g1.py                                                    the G1 decouple suite (0.9.10) — project.yaml read,
+                                                                    the audio-only Assets tab, flat sprites, channel
+                                                                    discovery, the Add degradation, the warning
 tests/test_rt_realdata.py                                           the optional real-data gate — runs against a copy of the Rogue
                                                                     Tyrants settings when GF_RT_SETTINGS points at one; skips with a
                                                                     reason otherwise
@@ -178,8 +185,8 @@ version/v0.9.2/gameforge-s0-0.9.2.zip                               the S0 deliv
 version/v0.9.3/gameforge-e0-0.9.3.zip                               the E0 delivery zip
 version/v0.9.8/                                                     the pre-update backup of the 0.9.9 menu-bar delivery (the
                                                                     0.9.8 copies of exactly the files it replaces — the rollback point)
-version/v0.9.8/gameforge-menu-0.9.8.zip                             the zip that holds those 0.9.8 copies
+version/v0.9.8/gameforge-handoff-0.9.8.zip                          the zip that holds those 0.9.8 copies
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-87 paths mapped (73 files, 14 folders) — hand-maintained: update this map in the
-same commit that changes the tree · GameForge 0.9.9 · 2027-01-01
+90 paths mapped (76 files, 14 folders) — hand-maintained: update this map in the
+same commit that changes the tree · GameForge 0.9.10 · 2027-01-01
 ══════════════════════════════════════════════════════════════════════════════════════════════════

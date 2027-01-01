@@ -1,0 +1,58 @@
+GameForge 0.9.10 — phase G1 (plan v3): the decouple
+Base commit: 0d022f711e72ad619a397899cdef755b54b3e084  ("cleanup", 2027-01-01)
+Zip: gameforge-g1-0.9.10.zip — the editor reads the GameForge project
+     format (project.yaml) and the Assets page opens for any project
+     declaring the manifests; Rogue Tyrants unchanged (its five real-data
+     checks green). Plus the .gitignore that stops the recurring cache
+     commits. No data format, profile or backup changed.
+
+NEW FILES:
+  tests/test_g1.py                          8 checks: project.yaml, the
+                                            audio-only Assets tab (the Test
+                                            Game shape), flat sprites,
+                                            channel discovery, Add
+                                            degradation, the warning
+  .gitignore                                __pycache__/, *.pyc, caches and
+                                            runtime state never ship
+  docs/Patch Notes/v0.9.10_PATCH_NOTES.md   the release notes + owner steps
+  version/v0.9.8/gameforge-handoff-0.9.8.zip  the renamed archive (was
+                                            gameforge-menu-0.9.8.zip —
+                                            mislabeled; DELETE.txt retires
+                                            the old name)
+
+CHANGED FILES:
+  build/gameforge_core.py        Profile.detect() reads ../project.yaml
+                                  (name/build_command/build_folder/play_file);
+                                  the build.py heuristic is the fallback;
+                                  APP_VERSION 0.9.10
+  build/gameforge_editor.py      the Assets-page gate: project.yaml OR
+                                  build.py as the root marker; per-manifest
+                                  misshape warnings
+  build/gameforge_assets.py      asset_docs() optional members (graphics
+                                  and/or audio; sprites.yaml optional);
+                                  fill_assets flat sprites + channel
+                                  discovery; show_asset/paint_asset/
+                                  replace_file guards; add_asset_key
+                                  degrades to the supported shapes
+  README.md                       the project-format paragraph; the Assets
+                                  page conditions; 0.9.10 line
+  CHANGELOG.md                    the 0.9.10 entry
+  version.txt                     v0.9.10
+  docs/Repo Tree Table Of Contents.txt  +.gitignore +test_g1.py +the 0.9.10
+                                  rows; the archive rename; stamps
+  DELETE.txt                      THIS — build/pytest.ini, build/
+                                  __pycache__/, docs/ENGINE_FORMAT_SPEC.md,
+                                  the renamed archive
+  MANIFEST.txt                    THIS
+
+TEST RESULTS (headless Linux — Debian 13, Python 3.12.16, PySide6 6.12.1,
+ruamel.yaml 0.19.1, pytest 9.0.2):
+  Without a Rogue Tyrants copy (plan v3 gate):  104 passed, 5 skipped.
+  With GF_RT_SETTINGS at a copy of the game's
+  settings/ (11 files round-trip byte-for-byte,
+  the exact tree grouping unchanged):           109 passed.
+  The owner's 0.9.9 menu-bar work was reviewed on the pushed tree first:
+  101/101 there (six menus, shared QActions by identity, the slim toolbar,
+  the output-panel fix, the exit guard) — all green, nothing to fix.
+  .exe build + Windows manual check: NOT VERIFIED (no source change
+  affects it beyond the version constant; rebuild at leisure).
