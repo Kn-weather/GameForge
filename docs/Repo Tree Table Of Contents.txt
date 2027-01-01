@@ -1,5 +1,5 @@
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-GAMEFORGE · 0.9.14 · REPO TREE TABLE OF CONTENTS
+GAMEFORGE · 0.9.15 · REPO TREE TABLE OF CONTENTS
 GameForge is the owner's no-code desktop editor (PySide6 + ruamel.yaml) for the
 YAML data + the asset manifests of CRITICAL ELEMENTS: ROGUE TYRANTS — and for any
 folder of block-style YAML data. This is its repository table of contents: every
@@ -18,7 +18,7 @@ in the repo so the packaged .exe is always one clone away. Transient caches
 ══════════════════════════════════════════════════════════════════════════════════════════════════
 PATH                                                                WHAT LIVES HERE
 AI_CODER.md                                                         the guide for AI coding assistants working via GameForge
-CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.9.14)
+CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.9.15)
 GameForge.exe                                                       the packaged Windows executable (PyInstaller onefile) — the root
                                                                     copy of dist\GameForge.exe, refreshed by build_exe.bat
 .gitignore                                                          the caches and runtime state that never ship —
@@ -38,7 +38,7 @@ requirements.txt                                                    the tested d
 pytest.ini                                                          the test suite's config, at the repo root so `python -m pytest`
                                                                     finds testpaths and -x — returned to the root at 0.9.4 (the
                                                                     reorganization had moved it into build/, where pytest never looks)
-version.txt                                                         the current version stamp (v0.9.14)
+version.txt                                                         the current version stamp (v0.9.15)
 build/                                                              the editor's source and build tooling — the 0.9.4 reorganization
                                                                     layout: the six modules live here
 build/gameforge.py                                                  the entry point — `py build\gameforge.py docs\sample` starts the
@@ -171,6 +171,7 @@ docs/Patch Notes/v0.9.11_PATCH_NOTES.md                             the 0.9.11 G
 docs/Patch Notes/v0.9.12_PATCH_NOTES.md                             the 0.9.12 GFW1 questionnaire-mirror release notes
 docs/Patch Notes/v0.9.13_PATCH_NOTES.md                             the 0.9.13 GFW3 base-project-package release notes
 docs/Patch Notes/v0.9.14_PATCH_NOTES.md                             the 0.9.14 GFW2+GFW4 website release notes
+docs/Patch Notes/v0.9.15_PATCH_NOTES.md                             the 0.9.15 GFW6 browser-matrix release notes
 docs/sample/                                                        a sample YAML folder to try the editor standalone (moved under docs/
                                                                     by the reorganization)
 docs/sample/characters.yaml                                         the sample roster entry (hero)
@@ -233,13 +234,17 @@ tests/test_gfw3.py                                                   the GFW3 ba
                                                                     copies, and the simulated web build through
                                                                     the real engine builder (the phase's
                                                                     acceptance, on every run)
-tests/test_gfw2_4.py                                                 the GFW2+GFW4 site suite (0.9.14) — static
+tests/test_gfw2_4.py                                                 the GFW2+GFW4 site suite (0.9.14; GFW6's
+                                                                    engine matrix in 0.9.15) — static
                                                                     checks (regeneration, references, JSZip
                                                                     pin, version agreement, no emoji),
                                                                     node-gated builder byte-parity, and
-                                                                    playwright-gated end-to-end: the served
-                                                                    page's export equals create_project byte
-                                                                    for byte
+                                                                    playwright-gated end-to-end ONCE PER
+                                                                    INSTALLED ENGINE (Chromium + Firefox):
+                                                                    the served page's export equals
+                                                                    create_project byte for byte, the
+                                                                    interview semantics, persistence, and
+                                                                    the desktop/phone layout
 tests/test_rt_realdata.py                                           the optional real-data gate — runs against a copy of the Rogue
                                                                     Tyrants settings when GF_RT_SETTINGS points at one; skips with a
                                                                     reason otherwise; 0.9.11: the expected tree gains
@@ -291,6 +296,10 @@ version/v0.9.13/                                                     the pre-upd
                                                                     0.9.13 copies of exactly the files it replaces —
                                                                     the rollback point)
 version/v0.9.13/gameforge-gfw24-0.9.13-preupdate.zip                the zip that holds those 0.9.13 copies
+version/v0.9.14/                                                     the pre-update backup of the 0.9.15 GFW6 delivery (the
+                                                                    0.9.14 copies of exactly the files it replaces —
+                                                                    the rollback point)
+version/v0.9.14/gameforge-gfw6-0.9.14-preupdate.zip                 the zip that holds those 0.9.14 copies
 web/                                                                the GameForge Web static site (GFW2+GFW4,
                                                                     0.9.14): no framework, no build step, no
                                                                     backend — the New Game interview + the
@@ -341,6 +350,6 @@ web/assets/base-project.manifest.json                               the package'
                                                                     the save-key template, build date, SHA-256,
                                                                     file count
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-128 paths mapped (103 files, 24 folders) — hand-maintained: update this map in the
-same commit that changes the tree · GameForge 0.9.14 · 2027-01-01
+130 paths mapped (104 files, 25 folders) — hand-maintained: update this map in the
+same commit that changes the tree · GameForge 0.9.15 · 2027-01-01
 ══════════════════════════════════════════════════════════════════════════════════════════════════

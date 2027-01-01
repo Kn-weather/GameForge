@@ -11,11 +11,14 @@ Three layers, per the approved GFW0 plan:
 * NODE-GATED builder parity (skips with a reason when node is absent) —
   web/js/builders.js runs on the frozen GFW1 fixture interview and must
   produce the exact bytes of the four committed expected documents.
-* BROWSER-GATED end-to-end parity (skips with a reason when playwright
-  or its Chromium is absent) — the real page, served over HTTP: the
-  interview's export produces, file for file and byte for byte, what
-  the desktop wizard's create_project writes for the same answers —
-  the no-drift guarantee running against the actual shipped site."""
+* BROWSER-GATED end-to-end parity, one run per available engine
+  (GFW6, 0.9.15 — Chromium and Firefox where installed; skips with a
+  reason when an engine or playwright itself is absent) — the real
+  page, served over HTTP: the interview's export produces, file for
+  file and byte for byte, what the desktop wizard's create_project
+  writes for the same answers — the no-drift guarantee running
+  against the actual shipped site, on every engine the machine can
+  launch."""
 import importlib.util
 import json
 import re
@@ -200,23 +203,38 @@ def _playwright():
 PS = _playwright()
 
 
-def _chromium_available(ps):
-    try:
-        with ps.sync_playwright() as p:
-            b = p.chromium.launch()
-            b.close()
-        return True
-    except Exception:
-        return False
+def _engines_available(ps):
+    """The installed playwright engines this machine can actually launch.
+    GFW6 (0.9.15): the compatibility matrix is automated as far as the
+    machine allows — Chromium and Firefox here; Edge (Chromium's engine),
+    Android Chrome and iPhone Safari remain the owner's manual pass,
+    honestly marked NOT VERIFIED until run."""
+    out = []
+    if ps is None:
+        return out
+    for engine in ("chromium", "firefox"):
+        try:
+            with ps.sync_playwright() as p:
+                b = getattr(p, engine).launch()
+                b.close()
+            out.append(engine)
+        except Exception:
+            pass
+    return out
 
 
-@pytest.mark.skipif(PS is None or not _chromium_available(PS),
-                    reason="playwright (or its Chromium) is not installed — the browser end-to-end cannot run")
+ENGINES = _engines_available(PS)
+
+
+@pytest.mark.skipif(PS is None or not ENGINES,
+                    reason="playwright (or any of its browsers) is not installed — the browser end-to-end cannot run")
 class TestSiteEndToEnd:
-    """The real page over HTTP: the export produces, file for file and
-    byte for byte, what the desktop wizard writes for the same answers —
-    plus the interview's own semantics (defaults marked, required gated,
-    answers persist)."""
+    """The real page over HTTP, once per available browser engine (GFW6's
+    automated matrix): the export produces, file for file and byte for
+    byte, what the desktop wizard writes for the same answers — plus the
+    interview's own semantics (defaults marked, required gated, answers
+    persist) and the layout (no horizontal overflow at desktop and phone
+    widths)."""
 
     @pytest.fixture(scope="class")
     def site(self):
@@ -233,17 +251,17 @@ class TestSiteEndToEnd:
         finally:
             httpd.shutdown()
 
-    @pytest.fixture(scope="class")
-    def page(self, site):
+    @pytest.fixture(scope="class", params=ENGINES)
+    def page(self, site, request):
         with PS.sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = getattr(p, request.param).launch()
             pg = browser.new_page()
             errors = []
             pg.on("pageerror", lambda e: errors.append(str(e)))
             pg.goto(site + "/web/", wait_until="networkidle")
-            assert not errors, f"the page threw: {errors}"
+            assert not errors, f"the page threw on {request.param}: {errors}"
             yield pg
-            assert not errors, f"the page threw during the test: {errors}"
+            assert not errors, f"the page threw during the test on {request.param}: {errors}"
             browser.close()
 
     def _load_fixture_answers(self, pg):
@@ -348,3 +366,17 @@ class TestSiteEndToEnd:
         assert back["name"] == "Persisted Rock"
         assert back["answers"]["loop"][0] == "x y z"
         assert back["answers"]["loop"][1] is True
+
+    def test_layout_holds_at_desktop_and_phone_widths(self, page):
+        """GFW6: no horizontal overflow and every navigable view renders,
+        at a desktop and a phone viewport, on this engine."""
+        for width, height in ((1280, 800), (375, 700)):
+            page.set_viewport_size({"width": width, "height": height})
+            for view in ("home", "interview", "desktop", "help"):
+                page.click(f".nav[data-view='{view}']")
+                page.wait_for_timeout(40)
+                overflow = page.evaluate(
+                    "() => document.scrollingElement.scrollWidth"
+                    " - document.documentElement.clientWidth")
+                assert overflow <= 0, f"{view} overflows horizontally at {width}px"
+        page.set_viewport_size({"width": 1280, "height": 800})

@@ -18,7 +18,7 @@ BACKUPS = Path.home() / "GameForgeBackups"
 CONFIG = HOME / "config.yaml"
 PROFILES = HOME / "profiles"
 LOGS = HOME / "logs"
-APP_VERSION = "0.9.14"
+APP_VERSION = "0.9.15"
 
 # ── the {dotted.ref} dialect: some games read bare refs as values ───────────
 REF_RX = re.compile(r"\{([a-z0-9_]+(?:\.[a-z0-9_]+){2})\}")

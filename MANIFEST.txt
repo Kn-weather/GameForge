@@ -1,87 +1,65 @@
-GameForge 0.9.14 — phase GFW2+GFW4 (the GameForge Web series): the website
-Base commit: 5299887 (v0.9.13, pushed 2027-01-01)
-Zip: gameforge-gfw24-0.9.14.zip — the static site under web/ (no
-     framework, no backend) that runs the New Game interview in the
-     browser and exports the project zip entirely client-side, plus
-     the JS builder port and the tests that hold it byte-identical to
-     the desktop. No engine, starter, wizard, editor or project-format
-     change; no packaging change.
-
-NEW FILES:
-  web/index.html                    the site's one page: home, the
-                                    interview, the review, the download,
-                                    the desktop-editor section, Help —
-                                    relative paths only (subfolder-
-                                    hostable, GitHub Pages main /web)
-  web/css/style.css                 the look: the theme.yaml palette and
-                                    fonts, responsive to phone width
-  web/js/app.js                     the interview + the export (staged
-                                    forms, defaults + touched tracking,
-                                    genre-driven stages, review markers,
-                                    guarded localStorage, SHA-256-
-                                    verified package fetch, the JSZip
-                                    assembly, the download) + the GFW_APP
-                                    surface the browser tests drive
-  web/js/builders.js                the JS port of the desktop builders —
-                                    held byte-identical to Python by the
-                                    node-gated parity test
-  web/js/questions.js               GENERATED (the bank, inlined; payload
-                                    == shared/new_game_questions.json)
-  web/js/texts.js                   GENERATED (the builders' static texts)
-  web/js/site-icons.js              GENERATED (the icon subset from the
-                                    engine's game-icons.net registry)
-  web/assets/js/jszip.min.js        the vendored JSZip 3.10.1 (pinned,
-                                    no CDN) + jszip.LICENSE.markdown
-  tools/export_web_assets.py        generates the three site data files;
-                                    rerun after any bank/text change
-  tests/test_gfw2_4.py              11 checks: 7 static + 1 node-gated
-                                    byte parity + 3 playwright-gated
-                                    end-to-end (the export ==
-                                    create_project, byte for byte)
-  docs/Patch Notes/v0.9.14_PATCH_NOTES.md   the release notes + owner steps
-  version/v0.9.13/gameforge-gfw24-0.9.13-preupdate.zip
-                                    the pre-update backup: the 0.9.13
-                                    copies of exactly the files this
-                                    delivery replaces (the rollback
-                                    point, per the delivery rules)
+GameForge 0.9.15 — phase GFW6 (the GameForge Web series): the browser matrix
+Base commit: 7f1339c (v0.9.14, pushed 2027-01-01)
+Zip: gameforge-gfw6-0.9.15.zip — the end-to-end web checks now run
+     once per installed playwright engine (Chromium AND Firefox,
+     both verified here), plus the new layout check and the honest
+     matrix record. No engine, starter, wizard or editor change; no
+     packaging change; the base-package zip's bytes are unchanged.
 
 CHANGED FILES:
-  build/gameforge.py           the 0.9.14 docstring entry
-  build/gameforge_core.py      APP_VERSION 0.9.14
-  tests/conftest.py            pins PLAYWRIGHT_BROWSERS_PATH before the
-                               HOME redirect so the browser-gated tests
-                               find their Chromium (harmless without
-                               playwright)
+  tests/test_gfw2_4.py          GFW6: the browser-gated class is now
+                                parameterized over the installed
+                                engines (chromium + firefox), a new
+                                layout test (no overflow at 1280px and
+                                375px, every view rendering) runs per
+                                engine, and the availability probe
+                                covers both engines
+  web/js/app.js                 GF_VERSION steps to 0.9.15 (the
+                                version-agreement test enforces it)
   web/assets/base-project.manifest.json   gameforge_version steps to
-                               0.9.14 (the package zip's bytes are
-                               unchanged — same SHA-256; the GFW3 sync
-                               test requires the regen on every bump)
-  README.md                    the GameForge Web section; the 0.9.14
-                               intro + suite lines
-  CHANGELOG.md                 the 0.9.14 entry
-  version.txt                  v0.9.14
-  docs/Repo Tree Table Of Contents.txt  the web/ tree (site + data files
-                               + vendored JSZip), +export_web_assets.py
-                               +test_gfw2_4.py, the conftest note, the
-                               0.9.14 rows, version stamps
-  DELETE.txt                   THIS — nothing to delete (kept so the
-                               extract step is uniform)
-  MANIFEST.txt                 THIS
+                                0.9.15 (the package zip is unchanged —
+                                same SHA-256; the GFW3 sync test
+                                enforces the regen on every bump)
+  build/gameforge.py            the 0.9.15 docstring entry
+  build/gameforge_core.py       APP_VERSION 0.9.15
+  README.md                     the browser-matrix line in the testing
+                                section; the 0.9.15 suite line
+  CHANGELOG.md                  the 0.9.15 entry
+  version.txt                   v0.9.15
+  docs/Repo Tree Table Of Contents.txt  the engine-matrix note on the
+                                web-suite row, +the 0.9.15 rows
+                                +version/v0.9.14/; stamps
+  docs/Patch Notes/v0.9.15_PATCH_NOTES.md  NEW — the release notes +
+                                the owner's GFW5/GFW6/GFW7 steps
+  version/v0.9.14/gameforge-gfw6-0.9.14-preupdate.zip  NEW — the
+                                pre-update backup: the 0.9.14 copies of
+                                exactly the files this delivery
+                                replaces (the rollback point, per the
+                                delivery rules)
+  DELETE.txt                    THIS — nothing to delete (kept so the
+                                extract step is uniform)
+  MANIFEST.txt                  THIS
+
+THE VERIFIED MATRIX after this delivery:
+  Chromium desktop — verified, automated, in the suite
+  Firefox desktop (144.0.2) — verified, automated, in the suite
+  Edge / Android Chrome / iPhone Safari — NOT VERIFIED: the owner's
+  manual pass (the patch notes carry the checklist)
 
 TEST RESULTS (headless Linux — Python 3.12.16, PySide6 6.12.1,
-ruamel.yaml 0.19.1, pytest 9.0.2, node v24.24.0, playwright Chromium):
-  Without a Rogue Tyrants copy (plan v3 gate):  151 passed, 5 skipped.
-  With GF_RT_SETTINGS at a copy of the game's settings:  156 passed.
-  The gated web checks (node parity + browser end-to-end) ran and
-  passed here: the served page's export equals create_project's files
-  byte for byte (22 files compared, including the save-key
-  substitution), the interview semantics hold, layout verified at
-  desktop + phone widths. On machines without node/playwright those
-  checks skip with their reasons (8 of the 11 run anywhere).
-  .exe build + Windows manual check: NOT VERIFIED (no packaging change
-  — the site is hosted, not bundled).
+ruamel.yaml 0.19.1, pytest 9.0.2, node v24.24.0, playwright Chromium +
+Firefox 144.0.2):
+  Without a Rogue Tyrants copy (plan v3 gate):  156 passed, 5 skipped.
+  With GF_RT_SETTINGS at a copy of the game's settings:  161 passed.
+  The engine matrix ran in full: 4 end-to-end checks x 2 engines, all
+  green — the export parity byte-for-byte on Firefox too. On machines
+  without an engine (or node/playwright), those checks skip with
+  their reasons.
+  .exe build + Windows manual check: NOT VERIFIED (no packaging
+  change).
 
-NEXT: GFW5 (owner-side Windows verification of the exe, then the
-site's download section goes verified-live), GFW6 (the owner's browser
-matrix — Firefox/Edge/Android/iPhone), GFW7 (the owner enables GitHub
-Pages main /web — the patch notes' step 3; the site is ready).
+WHAT'S LEFT IN THE SERIES (all owner-triggered; the code side is done):
+  GFW5 — the owner's Windows exe checklist -> the site's download
+  section goes verified-live. GFW6's owner pass — Edge / Android /
+  iPhone. GFW7 — the owner flips GitHub Pages (Settings -> Pages ->
+  main / web); then the live verification of the hosted site.

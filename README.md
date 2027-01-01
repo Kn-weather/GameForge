@@ -95,7 +95,7 @@ Closing the Build output panel used to be one-way — only a new build brought i
 
 ## GameForge Web (0.9.14 — the browser builder)
 
-The New Game interview runs in a browser too: a static site under `web/` — no framework, no build step, no backend — ready for GitHub Pages. Answer the same questions (the same bank, the same defaults, from `shared/new_game_questions.json`), review the design with its *(default)* markers, and download your project as a zip built **entirely in your browser**: the base package (`web/assets/base-project.v1.zip`, SHA-256-verified against its manifest) plus your per-game save key plus the generated documents — assembled by `web/js/builders.js`, the JavaScript port of the desktop builders, with the vendored JSZip 3.10.1. The suite holds the port byte-identical to the Python builders and the browser export byte-identical to `create_project()`'s files; node/playwright-gated checks skip with a reason where those tools are absent. Nothing is uploaded anywhere — no server, no account; answers persist only in your browser's local storage until you clear them.
+The New Game interview runs in a browser too: a static site under `web/` — no framework, no build step, no backend — ready for GitHub Pages. Answer the same questions (the same bank, the same defaults, from `shared/new_game_questions.json`), review the design with its *(default)* markers, and download your project as a zip built **entirely in your browser**: the base package (`web/assets/base-project.v1.zip`, SHA-256-verified against its manifest) plus your per-game save key plus the generated documents — assembled by `web/js/builders.js`, the JavaScript port of the desktop builders, with the vendored JSZip 3.10.1. The suite holds the port byte-identical to the Python builders and the browser export byte-identical to `create_project()`'s files; node/playwright-gated checks skip with a reason where those tools are absent — and the browser checks run once per installed engine (Chromium and Firefox both verified in the suite; Edge, Android Chrome and iPhone Safari remain the owner's manual pass, honestly marked). Nothing is uploaded anywhere — no server, no account; answers persist only in your browser's local storage until you clear them.
 
 - **Try it locally**: the interview works from `file://`; the download step needs a server (browsers block package fetches from `file://`) — `py -m http.server` in the repo root, then open `http://localhost:8000/web/`.
 - **The site regenerates its data**: `tools/export_web_assets.py` writes `web/js/questions.js` (the bank), `texts.js` (the builders' static texts) and `site-icons.js` (the icon subset from the engine's registry) — never hand-edit them; the suite fails on drift.
@@ -215,7 +215,7 @@ calling anything done. Hand it to any AI you enlist.
 
 ## Testing
 
-The committed suite (0.9.14) runs headless on any machine — Qt offscreen, a throwaway HOME, scripted dialogs — and stops on the first failure. Run it from the repo root (where `pytest.ini` lives):
+The committed suite (0.9.15) runs headless on any machine — Qt offscreen, a throwaway HOME, scripted dialogs — and stops on the first failure. Run it from the repo root (where `pytest.ini` lives):
 
 ```
 py -m pip install -r requirements.txt

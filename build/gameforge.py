@@ -150,6 +150,13 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      server, no account, nothing uploaded. Browser end-to-end tests
      (playwright-gated, skip with a reason) prove the page's export
      equals create_project's files byte for byte.
+0.9.15 (GFW6): the browser matrix, automated as far as the machine
+     allows - the end-to-end web checks now run once per installed
+     playwright engine (Chromium AND Firefox here: the export parity,
+     the interview semantics, the persistence and the layout at
+     desktop + phone widths, on both). Edge, Android Chrome and iPhone
+     Safari remain the owner's manual pass, honestly marked NOT
+     VERIFIED until run.
 """
 
 import sys
