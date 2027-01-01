@@ -125,6 +125,19 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      name can no longer reach project.yaml or a save key (clean_name
      strips line breaks and control characters first; every normal name
      is unchanged).
+0.9.13 (GFW3, the GameForge Web series): the base-project package -
+     tools/make_web_base.py assembles the exact file set the New Game
+     wizard copies (the engine without its builder, build.py at the
+     root, the starter game and settings, the two READMEs, the empty
+     asset folders) into web/assets/base-project.v1.zip - a
+     deterministic, manifest-described (SHA-256, versions, date)
+     package the upcoming website distributes instead of ever
+     regenerating the engine. The suite proves it on every run: the
+     committed package regenerates byte-for-byte, its contents equal
+     create_project's copies, and the simulated web flow (unpack,
+     substitute the per-game save key, add the parameterized files)
+     passes the real builder's --check, builds a deterministic
+     index.html, and matches the wizard's project file for file.
 """
 
 import sys

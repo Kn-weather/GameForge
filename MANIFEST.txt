@@ -1,72 +1,74 @@
-GameForge 0.9.12 — phase GFW1 (the GameForge Web series): the questionnaire mirror
-Base commit: 00d310b (v0.9.11, pushed 2027-01-01)
-Zip: gameforge-gfw1-0.9.12.zip — the wizard's question bank ships as a
-     generated JSON mirror (shared/new_game_questions.json) that the
-     upcoming GameForge Web interview renders; builder-output fixtures
-     pin the exact documents both desktop and web must produce; plus the
-     GFW0 audit's name hardening. No editor behavior changed; the
-     wizard's output is byte-identical for any normal game name.
+GameForge 0.9.13 — phase GFW3 (the GameForge Web series): the base-project package
+Base commit: ec5bf71 (v0.9.12, pushed 2027-01-01)
+Zip: gameforge-gfw3-0.9.13.zip — the versioned base-project package the
+     upcoming website distributes (never regenerating the engine):
+     web/assets/base-project.v1.zip, deterministic and manifest-
+     described, plus the generator and the suite guarantees. No
+     packaging, engine, starter, wizard or editor change.
 
 NEW FILES:
-  shared/new_game_questions.json      the bank as portable JSON (50
-                                      questions, stages, genre map) —
-                                      generated, never hand-edited
-  tools/export_questionnaire.py       the exporter: writes the mirror
-                                      from the Python bank (run after
-                                      any bank change; the suite
-                                      enforces the sync)
-  tests/test_gfw1.py                  14 checks: the mirror sync, the
-                                      bank equality, web-renderable
-                                      guarantees, the name hardening,
-                                      the fixture parity, the exporter
-  tests/fixtures/gfw1/                the parity set — answers.json (a
-                                      frozen canned interview + meta)
-                                      and the expected GAME_DESIGN.md /
-                                      AI_CREATE_GAME.md / HANDOFF.md /
-                                      project.yaml (what the web export
-                                      will be held to in GFW2+GFW4)
-  docs/Patch Notes/v0.9.12_PATCH_NOTES.md   the release notes + owner steps
-  version/v0.9.11/gameforge-gfw1-0.9.11-preupdate.zip
-                                      the pre-update backup: the 0.9.11
-                                      copies of exactly the files this
-                                      delivery replaces (the rollback
-                                      point, per the delivery rules)
+  tools/make_web_base.py            the generator: assembles the exact
+                                    file set create_project copies from
+                                    engine/ + starter/ into a
+                                    deterministic zip + manifest; rerun
+                                    after any engine/starter change
+  web/assets/base-project.v1.zip    the package (79.5 KB, 19 entries):
+                                    build.py at the root, engine/
+                                    without its builder + README, the
+                                    starter game/ + settings/ (template
+                                    save key — the web substitutes),
+                                    assets_src README + the empty asset
+                                    folders
+  web/assets/base-project.manifest.json
+                                    the manifest: package name, template
+                                    version 1, GameForge version, the
+                                    FORMAT.md SHA-256 fingerprint, the
+                                    save-key template, build date,
+                                    package SHA-256, file count
+  tests/test_gfw3.py                6 checks: byte-stable regeneration,
+                                    manifest == the committed package,
+                                    package == create_project's copies,
+                                    no caches/no index.html, the
+                                    simulated web build through the real
+                                    builder (--check + build +
+                                    deterministic rebuild + the per-game
+                                    save key), and the wizard parity
+                                    (file-for-file)
+  docs/Patch Notes/v0.9.13_PATCH_NOTES.md   the release notes + owner steps
+  version/v0.9.12/gameforge-gfw3-0.9.12-preupdate.zip
+                                    the pre-update backup: the 0.9.12
+                                    copies of exactly the files this
+                                    delivery replaces (the rollback
+                                    point, per the delivery rules)
 
 CHANGED FILES:
-  build/gameforge_newgame.py   GFW1: clean_name() (line breaks and
-                               control characters stripped before any
-                               name reaches project.yaml, the documents
-                               or a save key; normal names unchanged);
-                               sanitize_name() hardened through it;
-                               build_project_yaml() extracted from
-                               create_project (same text) so the
-                               fixtures can pin it
-  build/gameforge.py           the 0.9.12 docstring entry
-  build/gameforge_core.py      APP_VERSION 0.9.12
-  README.md                    the mirror + the GameForge Web series in
-                               the wizard section; the 0.9.12 intro and
-                               suite lines
-  CHANGELOG.md                 the 0.9.12 entry
-  version.txt                  v0.9.12
-  docs/Repo Tree Table Of Contents.txt  +shared/ +tools/ +test_gfw1.py
-                               +tests/fixtures/gfw1/ +the 0.9.12 rows
-                               +version/v0.9.11/; stamps
+  build/gameforge.py           the 0.9.13 docstring entry
+  build/gameforge_core.py      APP_VERSION 0.9.13
+  README.md                    the base-package paragraph in the wizard
+                               section; the 0.9.13 intro + suite lines
+  CHANGELOG.md                 the 0.9.13 entry
+  version.txt                  v0.9.13
+  docs/Repo Tree Table Of Contents.txt  +web/ (+assets, package,
+                               manifest) +tools/make_web_base.py
+                               +tests/test_gfw3.py +the 0.9.13 rows
+                               +version/v0.9.12/; stamps
   DELETE.txt                   THIS — nothing to delete (kept so the
                                extract step is uniform)
   MANIFEST.txt                 THIS
 
 TEST RESULTS (headless Linux — Python 3.12.16, PySide6 6.12.1,
 ruamel.yaml 0.19.1, pytest 9.0.2):
-  Without a Rogue Tyrants copy (plan v3 gate):  134 passed, 5 skipped.
-  With GF_RT_SETTINGS at a copy of the game's settings
-  (11 files round-trip byte-for-byte):          139 passed.
-  The wizard's generated documents for the canned fixture interview are
-  byte-identical to 0.9.11's output (the fixture was generated from the
-  builders post-change; the existing 0.9.11 wizard/engine suites pass
-  unchanged).
-  .exe build + Windows manual check: NOT VERIFIED (source-level changes
-  only; rebuild at leisure).
+  Without a Rogue Tyrants copy (plan v3 gate):  140 passed, 5 skipped.
+  With GF_RT_SETTINGS at a copy of the game's settings:  145 passed.
+  The GFW3 acceptance runs on every suite run: the committed package
+  regenerates byte-for-byte, and the simulated web flow (unpack +
+  save-key substitution + the parameterized files) passes the real
+  engine builder's --check, builds a deterministic index.html, and
+  matches the desktop wizard's project file for file.
+  .exe build + Windows manual check: NOT VERIFIED (no packaging change
+  — web/assets is data the site fetches, not bundled).
 
-NEXT (per the approved GFW0 sequencing): GFW3 — the versioned
-base-project package; then GFW2+GFW4 as one slice (the site + the
-browser export, held to tests/fixtures/gfw1/).
+NEXT (per the approved GFW0 sequencing): GFW2 + GFW4 as one slice — the
+site (home, the interview from shared/new_game_questions.json, review,
+download) + the browser export (JSZip over this package + the parity
+builders), held to tests/fixtures/gfw1/ and the test_gfw3 simulation.
