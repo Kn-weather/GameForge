@@ -1,0 +1,8 @@
+GameForge 0.9.16 — phase GFW7 (the GameForge Web series): the deployment
+
+NOTHING TO DELETE THIS DELIVERY.
+
+The tree is clean — the delivery adds .github/workflows/deploy-web.yml,
+tests/test_gfw7.py and the docs, and updates the version chain in
+place. This list stays in the zip so the extract-and-commit step is the
+same every time: read it, find nothing, delete nothing.

@@ -157,6 +157,17 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      desktop + phone widths, on both). Edge, Android Chrome and iPhone
      Safari remain the owner's manual pass, honestly marked NOT
      VERIFIED until run.
+0.9.16 (GFW7): the deployment. GitHub's branch deployment only offers
+     / (root) or /docs, so the site deploys through a GitHub Actions
+     workflow (.github/workflows/deploy-web.yml) that serves exactly
+     web/ as the site root at kn-weather.github.io/GameForge/ -
+     owner-controlled (a push under web/ or a manual run), least-
+     privilege permissions, actions pinned to major versions. The
+     public flow was verified live end to end at the interim /web/
+     address: the served page's export equals create_project's files
+     byte for byte (all 22), the base package SHA-256 verifies over
+     HTTPS, a real download produces the correct project zip, no page
+     errors.
 """
 
 import sys

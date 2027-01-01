@@ -1,0 +1,41 @@
+# GameForge Web — the GitHub Pages deployment (GFW7, 0.9.16).
+#
+# Why a workflow: GitHub's branch deployment only offers / (root) or
+# /docs as the source folder — web/ is not an option in that dropdown.
+# This workflow deploys exactly web/ as the site root, nothing else:
+# the static site is served as-is at https://kn-weather.github.io/GameForge/
+# (no Jekyll processing, no repo content beside it).
+#
+# Publishing stays owner-controlled: a deploy runs only when the owner
+# pushes a change under web/ (or this workflow file), or runs it
+# manually from the Actions tab (workflow_dispatch). Remove the push
+# trigger for fully manual publishing.
+#
+# Setup (once): Settings -> Pages -> Source: "GitHub Actions".
+name: Deploy GameForge Web
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/deploy-web.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web          # the site — exactly this folder, as the site root
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,65 +1,73 @@
-GameForge 0.9.15 — phase GFW6 (the GameForge Web series): the browser matrix
-Base commit: 7f1339c (v0.9.14, pushed 2027-01-01)
-Zip: gameforge-gfw6-0.9.15.zip — the end-to-end web checks now run
-     once per installed playwright engine (Chromium AND Firefox,
-     both verified here), plus the new layout check and the honest
-     matrix record. No engine, starter, wizard or editor change; no
-     packaging change; the base-package zip's bytes are unchanged.
+GameForge 0.9.16 — phase GFW7 (the GameForge Web series): the deployment
+Base commit: abb8ecf (v0.9.15, pushed 2027-01-01)
+Zip: gameforge-gfw7-0.9.16.zip — the GitHub Actions workflow that
+     serves exactly web/ as the site root (the fix: GitHub's branch
+     deployment only offers / or /docs, so web/ is not selectable),
+     plus the workflow's test class and the live-verification record.
+     No engine, starter, wizard or editor change; the base-package
+     zip's bytes are unchanged.
+
+THE LIVE VERIFICATION (done at the interim /web/ address, v0.9.15,
+public HTTPS): the full journey works — interview, review, download;
+the base package SHA-256 verifies (crypto.subtle over HTTPS); a real
+download produces the correct project zip; the served page's export
+equals create_project's files byte for byte (all 22); no page errors.
+
+NEW FILES:
+  .github/workflows/deploy-web.yml     the Pages deployment: serves
+                                        exactly web/ as the site root
+                                        at kn-weather.github.io/
+                                        GameForge/ — owner-controlled
+                                        (push under web/ or manual
+                                        run), least-privilege
+                                        permissions, pinned actions
+  tests/test_gfw7.py                   5 checks: the workflow's shape
+                                        (exactly web/ deployed,
+                                        owner-controlled triggers,
+                                        permissions, pins) + the
+                                        README's live-URL record
+  docs/Patch Notes/v0.9.16_PATCH_NOTES.md  the release notes + the
+                                        one-time flip instructions
+  version/v0.9.15/gameforge-gfw7-0.9.15-preupdate.zip
+                                        the pre-update backup: the
+                                        0.9.15 copies of exactly the
+                                        files this delivery replaces
+                                        (the rollback point, per the
+                                        delivery rules)
 
 CHANGED FILES:
-  tests/test_gfw2_4.py          GFW6: the browser-gated class is now
-                                parameterized over the installed
-                                engines (chromium + firefox), a new
-                                layout test (no overflow at 1280px and
-                                375px, every view rendering) runs per
-                                engine, and the availability probe
-                                covers both engines
-  web/js/app.js                 GF_VERSION steps to 0.9.15 (the
-                                version-agreement test enforces it)
-  web/assets/base-project.manifest.json   gameforge_version steps to
-                                0.9.15 (the package zip is unchanged —
-                                same SHA-256; the GFW3 sync test
-                                enforces the regen on every bump)
-  build/gameforge.py            the 0.9.15 docstring entry
-  build/gameforge_core.py       APP_VERSION 0.9.15
-  README.md                     the browser-matrix line in the testing
-                                section; the 0.9.15 suite line
-  CHANGELOG.md                  the 0.9.15 entry
-  version.txt                   v0.9.15
-  docs/Repo Tree Table Of Contents.txt  the engine-matrix note on the
-                                web-suite row, +the 0.9.15 rows
-                                +version/v0.9.14/; stamps
-  docs/Patch Notes/v0.9.15_PATCH_NOTES.md  NEW — the release notes +
-                                the owner's GFW5/GFW6/GFW7 steps
-  version/v0.9.14/gameforge-gfw6-0.9.14-preupdate.zip  NEW — the
-                                pre-update backup: the 0.9.14 copies of
-                                exactly the files this delivery
-                                replaces (the rollback point, per the
-                                delivery rules)
-  DELETE.txt                    THIS — nothing to delete (kept so the
-                                extract step is uniform)
-  MANIFEST.txt                  THIS
-
-THE VERIFIED MATRIX after this delivery:
-  Chromium desktop — verified, automated, in the suite
-  Firefox desktop (144.0.2) — verified, automated, in the suite
-  Edge / Android Chrome / iPhone Safari — NOT VERIFIED: the owner's
-  manual pass (the patch notes carry the checklist)
+  build/gameforge.py           the 0.9.16 docstring entry
+  build/gameforge_core.py      APP_VERSION 0.9.16
+  web/js/app.js                GF_VERSION 0.9.16 (agreement test
+                               enforces)
+  web/assets/base-project.manifest.json   gameforge_version 0.9.16
+                               (package zip unchanged — same SHA-256)
+  README.md                    the "Where it's hosted" paragraph; the
+                               0.9.16 intro + suite lines
+  CHANGELOG.md                 the 0.9.16 entry
+  version.txt                  v0.9.16
+  docs/Repo Tree Table Of Contents.txt  +.github/workflows/
+                               +deploy-web.yml +tests/test_gfw7.py
+                               +the 0.9.16 rows +version/v0.9.15/;
+                               stamps
+  DELETE.txt                   THIS — nothing to delete (kept so the
+                               extract step is uniform)
+  MANIFEST.txt                 THIS
 
 TEST RESULTS (headless Linux — Python 3.12.16, PySide6 6.12.1,
 ruamel.yaml 0.19.1, pytest 9.0.2, node v24.24.0, playwright Chromium +
 Firefox 144.0.2):
-  Without a Rogue Tyrants copy (plan v3 gate):  156 passed, 5 skipped.
-  With GF_RT_SETTINGS at a copy of the game's settings:  161 passed.
-  The engine matrix ran in full: 4 end-to-end checks x 2 engines, all
-  green — the export parity byte-for-byte on Firefox too. On machines
-  without an engine (or node/playwright), those checks skip with
-  their reasons.
-  .exe build + Windows manual check: NOT VERIFIED (no packaging
-  change).
+  Without a Rogue Tyrants copy (plan v3 gate):  161 passed, 5 skipped.
+  With GF_RT_SETTINGS at a copy of the game's settings:  166 passed.
+  Live verification at https://kn-weather.github.io/GameForge/web/
+  (v0.9.15): the full flow, SHA-256 ok, a real download, all 22 files
+  byte-identical to create_project's output, no page errors.
+  .exe build + Windows manual check: NOT VERIFIED.
 
-WHAT'S LEFT IN THE SERIES (all owner-triggered; the code side is done):
-  GFW5 — the owner's Windows exe checklist -> the site's download
-  section goes verified-live. GFW6's owner pass — Edge / Android /
-  iPhone. GFW7 — the owner flips GitHub Pages (Settings -> Pages ->
-  main / web); then the live verification of the hosted site.
+THE OWNER STEPS after pushing:
+  1. Settings -> Pages -> Build and deployment -> Source: GitHub
+     Actions (one time). The site goes live at the root URL
+     https://kn-weather.github.io/GameForge/.
+  2. Report back for the final live re-verification at the root URL.
+  Still open: GFW5 (the Windows exe checklist) and GFW6's owner pass
+  (Edge / Android Chrome / iPhone Safari).
