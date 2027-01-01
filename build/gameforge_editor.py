@@ -16,7 +16,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog,
                                QPlainTextEdit, QTextEdit, QTreeWidgetItem)
 from gameforge_core import (BACKUPS, CONFIG, HOME, REF_RX, LOOSE_REF_RX, Doc,
                             Profile, blank, convert, display, dump, is_group,
-                            label_of, lookup, used)
+                            label_of, lookup, ref_of, resolve_ref, check_refs,
+                            used)
 from gameforge_log import LOG
 
 class Combo(QComboBox):
@@ -53,8 +54,18 @@ class EditorMixin:
             for ln, ref in d.ref_notes:     # 0.9.1: warn about unmarked bare-ref shapes — change nothing
                 LOG.warning("ref", file=d.path.name,
                             detail=f"line {ln}: {{{ref}}} is not the marked 3-part key shape — left exactly as-is")
+        notes = []
         if any(d.ref_notes for d in self.docs):
-            self.statusBar().showMessage("A bare {dotted.ref} shape the editor does not mark was left untouched — see Debug (F12).", 10000)
+            notes.append("A bare {dotted.ref} shape the editor does not mark was left untouched")
+        self.build_links()                          # G5: the learned cross-file id pools
+        broken = check_refs(self.docs)              # G5: flag broken links before build
+        self.broken_refs = {(f, p, r) for f, p, r, _ in broken}
+        for f, p, r, why in broken:
+            LOG.warning("link", file=f, detail=f"{p}: {{{r}}} — {why}")
+        if broken:
+            notes.append(f"{len(broken)} broken link(s) flagged — a build would refuse them")
+        if notes:
+            self.statusBar().showMessage(" · ".join(notes) + " — see Debug (F12).", 15000)
         self.assets_ok = False; self.last_asset_doc = None
         self.tabs.blockSignals(True)
         while self.tabs.count(): self.tabs.removeTab(0)
@@ -83,6 +94,10 @@ class EditorMixin:
              {d.path.name for d in self.docs if not d.error} & {"graphics.yaml", "audio.yaml"}:
             self.statusBar().showMessage("The Assets page is off: graphics/audio are present but not the manifest shape (a sprites:/audio: group of rows).", 10000)
             LOG.warning("assets", detail="Assets page disabled — the manifest shape check failed")
+        # G5 (0.9.11): the Layout tab — a to-scale stage view of layout.yaml
+        self.layout_ok = self.layout_doc() is not None
+        if self.layout_ok:
+            self.tabs.addTab("Layout")
         self.tabs.blockSignals(False); self.fill_list()
         try:
             HOME.mkdir(exist_ok=True); CONFIG.write_text(str(folder.resolve()), encoding="utf-8")
@@ -98,7 +113,58 @@ class EditorMixin:
                     p.unlink(); LOG.info("save", file=p.name, detail="stale .tmp removed on load")
                 except OSError:
                     pass
+    # ── G5 (0.9.11): the learned cross-file id pools (linked drop-downs) ──
+    def id_pool(self, d):
+        """A doc's entry ids: its top-level keys plus the children of its
+        top-level groups (characters.yaml's roster, sprites.yaml's families).
+        Group keys themselves are excluded — they are structure, not ids."""
+        ids = set()
+        for k, v in d.data.items():
+            if is_group(v):
+                ids.update(str(c) for c in v.keys())
+            else:
+                ids.add(str(k))
+        return ids
+
+    def build_links(self):
+        """Learn which fields link to which files, from the data itself: a
+        field links to a file when any of its values (folder-wide) is one of
+        that file's entry ids. Those ids then ride the field's drop-down, so
+        picking from the list can never name a missing id."""
+        self.broken_refs = set()
+        pools = {d.path.stem: self.id_pool(d) for d in self.docs if not d.error}
+        values = {}
+        for d in self.docs:
+            if d.error:
+                continue
+            for k, vs in used(d.data, {}).items():
+                values.setdefault(k, set()).update(
+                    str(v) for v in vs if isinstance(v, str) and v and "\n" not in v)
+        self.links = {}
+        for k, vals in values.items():
+            hit = {stem: ids for stem, ids in pools.items() if vals & ids}
+            if hit:
+                self.links[k] = hit
+
+    def linked_choices(self, k, current):
+        """The cross-file id choices for field k: the linked files' ids, plus
+        any file whose pool contains the current value (a first link, before
+        the field name has history)."""
+        out = []
+        pools = dict(self.links.get(k, {}))
+        if current:
+            for d in self.docs:
+                if not d.error and current in self.id_pool(d):
+                    pools.setdefault(d.path.stem, self.id_pool(d))
+        for stem in sorted(pools):
+            out += sorted(pools[stem])
+        return out
+
     def fill_list(self, *_, select=None):
+        self._stop_anim()                            # G5: leaving the Assets panel stops the clip
+        if self.layout_view.isVisible() and not self.on_layout():
+            self.leave_layout()                      # G5: restore the YAML chrome
+        if self.on_layout(): return self.fill_layout()
         if self.on_assets(): return self.fill_assets(select=select)
         select = select if select is not None else self.key()
         d = self.doc(); self.fields.clear()
@@ -132,6 +198,7 @@ class EditorMixin:
 
     def show_entity(self, *_):
         self.fields.clear(); self.refs = []
+        if self.on_layout(): return                  # G5: the canvas owns this tab
         if self.on_assets(): return self.show_asset()
         d, path = self.doc(), self.key()
         if d is None or path is None: return
@@ -163,35 +230,73 @@ class EditorMixin:
         flag = type(value).__name__ == "ScalarBoolean"
         if isinstance(value, bool) or flag:
             w = QCheckBox(); w.setChecked(bool(value))
-            w.toggled.connect(lambda on: self.change(box, k, on))
+            w._gf = (box, k)
+            w.toggled.connect(self.check_flipped)
         elif isinstance(value, str) and "\n" in str(value):
             w = QPlainTextEdit(display(value)); w.setFixedHeight(80)
-            w.textChanged.connect(lambda: self.change(box, k, SingleQuotedScalarString(w.toPlainText())))
+            w._gf = (box, k)
+            w.textChanged.connect(self.text_typed)
         else:
             shown = "" if value is None else display(value)
             choices = sorted({display(x) for x in self.known.get(str(k), []) if isinstance(x, str) and str(x) and "\n" not in str(x)})
             choices += [x for x in self.profile.enums.get(str(k), []) if x not in choices]
+            choices += [x for x in self.linked_choices(str(k), shown) if x not in choices]   # G5
+            if ref_of(value):                     # G5: a broken link is red before build
+                ok, why = resolve_ref(self.docs, ref_of(value))
+                if not ok:
+                    row.setForeground(0, QColor("#c0392b")); row.setForeground(1, QColor("#c0392b"))
+                    row.setToolTip(1, f"Broken link — {why}. A build would refuse it.")
             if isinstance(value, str) and len(choices) > 1:
                 combo = Combo(); combo.setEditable(True); combo.setInsertPolicy(QComboBox.NoInsert)
                 combo.addItems(choices); combo.setCurrentText(shown)
                 w, holder = combo.lineEdit(), combo
-                combo.textActivated.connect(lambda _: done())
+                w._gf = combo._gf = (box, k)
+                combo.textActivated.connect(self.combo_picked)
             else:
                 w = holder = QLineEdit(shown)
-            def done(w=w):
-                if w.text() == ("" if box[k] is None else display(box[k])): return
-                try:
-                    self.change(box, k, convert(box[k], w.text()))
-                except ValueError:
-                    w.setText(display(box[k])); self.statusBar().showMessage(f"{k} needs a number", 5000)
-                    return
-                t = w.text().strip()          # 0.9.1: a typed ref that is not live is said, not silent
-                if REF_RX.fullmatch(t) is None and LOOSE_REF_RX.fullmatch(t):
-                    self.statusBar().showMessage(f"Stored as text — only 3-part {{a.b.c}} refs are live.", 6000)
-                    LOG.info("ref", detail=f"typed {t} stored as text — not a live-ref shape")
-            w.editingFinished.connect(done)
+                w._gf = (box, k)
+            w.editingFinished.connect(self.edit_done)
             w = holder
         self.fields.setItemWidget(row, 1, w)
+
+    # ── 0.9.11 (G5): the field editors report through bound methods only. A
+    # lambda capturing the window, on a widget the tree's clear() deletes at
+    # every rebuild, outlives its button as a zombie connection that aborts a
+    # later event loop (a mid-session Bus error); a QObject-to-QObject
+    # connection Qt cleans up itself, so the (box, key) payload rides the
+    # widget and the slot reads it back off its sender.
+    def check_flipped(self, on):
+        box, k = self.sender()._gf
+        self.change(box, k, on)
+    def text_typed(self):
+        w = self.sender(); box, k = w._gf
+        self.change(box, k, SingleQuotedScalarString(w.toPlainText()))
+    def edit_done(self):
+        self.commit_edit(self.sender())
+    def combo_picked(self, _):
+        self.commit_edit(self.sender().lineEdit())
+    def commit_edit(self, w):
+        box, k = w._gf
+        if w.text() == ("" if box[k] is None else display(box[k])): return
+        try:
+            self.change(box, k, convert(box[k], w.text()))
+        except ValueError:
+            w.setText(display(box[k])); self.statusBar().showMessage(f"{k} needs a number", 5000)
+            return
+        t = w.text().strip()          # 0.9.1: a typed ref that is not live is said, not silent
+        if REF_RX.fullmatch(t) is None and LOOSE_REF_RX.fullmatch(t):
+            self.statusBar().showMessage(f"Stored as text — only 3-part {{a.b.c}} refs are live.", 6000)
+            LOG.info("ref", detail=f"typed {t} stored as text — not a live-ref shape")
+        r = ref_of(box[k])            # G5: a live ref is checked the moment it lands
+        if r:
+            ok, why = resolve_ref(self.docs, r)
+            if ok:
+                self.broken_refs.discard((self.doc().path.name, ".".join(map(str, self.key() or ())) + f".{k}", r))
+                self.statusBar().showMessage(f"{{{r}}} resolves.", 4000)
+            else:
+                self.statusBar().showMessage(f"Broken link: {{{r}}} — {why}. A build would refuse it.", 10000)
+                LOG.warning("link", file=self.doc().path.name if self.doc() else "?",
+                            detail=f"{k}: {{{r}}} — {why}")
     def change(self, box, k, value):
         d = self.doc()
         d.remember(); box[k] = value
@@ -210,7 +315,7 @@ class EditorMixin:
         QTimer.singleShot(0, self.show_entity); self.title()
     def add_field(self):
         self.commit()
-        if self.on_assets(): return self.assets_only("Add field")
+        if self.on_assets() or self.on_layout(): return self.assets_only("Add field")
         if self.key() is None or (self.key() == self.group()):
             return QMessageBox.information(self, "Add field", "Pick an entry on the left first.")
         target = lookup(self.doc().data, self.key())
@@ -240,7 +345,7 @@ class EditorMixin:
         self.refresh()
     def delete_field(self):
         self.commit()                      # 0.9.1 (D2)
-        if self.on_assets(): return self.assets_only("Delete field")
+        if self.on_assets() or self.on_layout(): return self.assets_only("Delete field")
         ref = self.selected()
         if not ref: return
         box, k = ref
@@ -269,13 +374,14 @@ class EditorMixin:
     def add(self):
         self.commit()
         if self.on_assets(): return self.add_asset_key()
+        if self.on_layout(): return self.assets_only("Add entity")
         d = self.doc()
         if not d or d.error: return
         group = self.group()
         self.insert(group, blank(next(iter(d.data[group[0]].values()))) if group else {"name": ""})
     def duplicate(self):
         self.commit()
-        if self.on_assets(): return self.assets_only("Duplicate")
+        if self.on_assets() or self.on_layout(): return self.assets_only("Duplicate")
         if self.key():
             suggest = self.key()[-1] + "_copy"; n = 2
             box = lookup(self.doc().data, self.key()[:-1])
@@ -283,12 +389,18 @@ class EditorMixin:
             self.insert(self.key()[:-1], copy.deepcopy(lookup(self.doc().data, self.key())), suggest)
     def delete(self):
         self.commit()                      # 0.9.1 (D2)
-        if self.on_assets(): return self.assets_only("Delete")
+        if self.on_assets() or self.on_layout(): return self.assets_only("Delete")
         path = self.key()
         if not path or QMessageBox.question(self, "Delete", f"Delete {path[-1]} and everything in it? Other entries that use this ID are not updated.") != QMessageBox.Yes: return
         d = self.doc(); d.remember(); del lookup(d.data, path[:-1])[path[-1]]; self.fill_list()
     def undo(self):
         self.commit()                      # 0.9.1 (D2): flush a pending edit first
+        if self.on_layout():
+            d = self.layout_doc()
+            if d and d.undo:
+                d.redo.append(copy.deepcopy(d.data)); d.data = d.undo.pop()
+                self.fill_layout()
+            return
         if self.on_assets():
             trio = self.asset_docs()
             d = self.last_asset_doc
@@ -304,6 +416,12 @@ class EditorMixin:
 
     def redo(self):
         self.commit()                      # 0.9.1 (D2)
+        if self.on_layout():
+            d = self.layout_doc()
+            if d and d.redo:
+                d.undo.append(copy.deepcopy(d.data)); d.data = d.redo.pop()
+                self.fill_layout()
+            return
         if self.on_assets():
             trio = self.asset_docs()
             d = self.last_asset_doc
@@ -325,7 +443,7 @@ class EditorMixin:
     def copy(self):
         if self.text_focus(): return                    # let the text edit copy text
         self.commit()
-        if self.on_assets(): return self.assets_only("Copy")
+        if self.on_assets() or self.on_layout(): return self.assets_only("Copy")
         ref, path = self.selected(), self.key()
         if ref:
             box, k = ref
@@ -342,7 +460,7 @@ class EditorMixin:
     def paste(self):
         if self.text_focus(): return                    # let the text edit paste text
         self.commit()
-        if self.on_assets(): return self.assets_only("Paste")
+        if self.on_assets() or self.on_layout(): return self.assets_only("Paste")
         d = self.doc()
         if not d or d.error: return
         if not self.clip:

@@ -18,7 +18,7 @@ BACKUPS = Path.home() / "GameForgeBackups"
 CONFIG = HOME / "config.yaml"
 PROFILES = HOME / "profiles"
 LOGS = HOME / "logs"
-APP_VERSION = "0.9.10"
+APP_VERSION = "0.9.11"
 
 # ── the {dotted.ref} dialect: some games read bare refs as values ───────────
 REF_RX = re.compile(r"\{([a-z0-9_]+(?:\.[a-z0-9_]+){2})\}")
@@ -51,6 +51,55 @@ def display(v):
     s = str(v)
     m = MARK_RX.fullmatch(s)
     return "{" + m.group(1) + "}" if m else s
+
+# ── G5 (0.9.11): link checks — a broken {a.b.c} is flagged before build ───
+def ref_of(value):
+    """The a.b.c inside a stored ref value, or None."""
+    m = MARK_RX.fullmatch(str(value))
+    return m.group(1) if m else None
+
+def walk_refs(node, path=()):
+    """Yield (dotted-path, ref) for every live-ref value in the tree."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            yield from walk_refs(v, path + (str(k),))
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            yield from walk_refs(v, path + (str(i),))
+    else:
+        r = ref_of(node)
+        if r:
+            yield ".".join(path), r
+
+def resolve_ref(docs, ref):
+    """Does {file.entry.field} resolve against the folder's docs? Returns
+    (ok, why-not). The file part matches a doc stem; entry.field walks the
+    doc's tree the same way the entry list does (groups included)."""
+    parts = ref.split(".")
+    if len(parts) != 3:
+        return False, "not the 3-part file.entry.field shape"
+    stem, rest = parts[0], tuple(parts[1:])
+    doc = next((d for d in docs if d.path.stem == stem and not d.error), None)
+    if doc is None:
+        return False, f"no {stem}.yaml in the folder"
+    node = doc.data
+    for k in rest:
+        if not isinstance(node, dict) or k not in node:
+            return False, f"{stem}.yaml has no {'.'.join(rest)} ({'.'.join(rest[:rest.index(k)+1])} missing)"
+        node = node[k]
+    return True, ""
+
+def check_refs(docs):
+    """Every broken live ref in the folder: [(file, dotted-path, ref, why)]."""
+    broken = []
+    for d in docs:
+        if d.error:
+            continue
+        for path, ref in walk_refs(d.data):
+            ok, why = resolve_ref(docs, ref)
+            if not ok:
+                broken.append((d.path.name, path, ref, why))
+    return broken
 
 def dump(data):
     out = io.StringIO(); yaml.dump(data, out); return unmark_refs(out.getvalue())

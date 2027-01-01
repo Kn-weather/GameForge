@@ -39,7 +39,13 @@ class BuildMixin:
         widgets = {"game": QLineEdit(p.game), "cmd": QLineEdit(p.build_cmd),
                    "wdir": QLineEdit(p.build_dir), "play": QLineEdit(p.play)}
         def with_browse(key, fn, title):
-            b = QPushButton("Browse…"); b.clicked.connect(lambda: fn(widgets[key], title))
+            b = QPushButton("Browse…")
+            # 0.9.11 (G5): bound-method connection — the dialog's buttons are
+            # C++-deleted when it closes, and a lambda capturing the window
+            # would outlive them as a zombie connection (a later-event-loop
+            # abort). The payload rides the button; Qt cleans up the rest.
+            b.clicked.connect(self.browse_clicked)
+            b._gf = (fn, widgets[key], title)
             box = QWidget(); lay = QHBoxLayout(box)
             lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(4)
             lay.addWidget(widgets[key], 1); lay.addWidget(b)
@@ -95,14 +101,24 @@ class BuildMixin:
         args = QProcess.splitCommand(p.build_cmd)
         self.proc = QProcess(self)
         self.proc.setWorkingDirectory(p.build_dir)
-        self.proc.readyReadStandardOutput.connect(lambda: self.out.appendPlainText(
-            bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace").rstrip("\n")))
-        self.proc.readyReadStandardError.connect(lambda: self.out.appendPlainText(
-            bytes(self.proc.readAllStandardError()).decode("utf-8", "replace").rstrip("\n")))
+        self.proc.readyReadStandardOutput.connect(self.proc_out)   # 0.9.11 (G5): bound
+        self.proc.readyReadStandardError.connect(self.proc_err)    # methods, no lambdas
         self.proc.finished.connect(self.built)
         self.proc.errorOccurred.connect(self.build_failed_to_start)   # 0.9.1 (C2)
         self.proc.start(args[0], args[1:])
         self.statusBar().showMessage("Building…")
+
+    def browse_clicked(self):
+        fn, w, title = self.sender()._gf
+        fn(w, title)
+
+    def proc_out(self):
+        p = self.sender()                     # the process that streamed, not self.proc
+        self.out.appendPlainText(bytes(p.readAllStandardOutput()).decode("utf-8", "replace").rstrip("\n"))
+
+    def proc_err(self):
+        p = self.sender()
+        self.out.appendPlainText(bytes(p.readAllStandardError()).decode("utf-8", "replace").rstrip("\n"))
     def build_failed_to_start(self, err):
         """0.9.1 (C2): QProcess could not run the command at all (a bad
         executable or interpreter) — say so, clean up, log; the Build button

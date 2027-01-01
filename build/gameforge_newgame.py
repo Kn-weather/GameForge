@@ -703,15 +703,23 @@ class _FormWidget(QWidget):
                 w.setCurrentText(q["default"])
             else:
                 w.setCurrentIndex(q["options"].index(q["default"]))
-            # user-only signals, wired after the default is in place
-            w.currentIndexChanged.connect(lambda _i, qid=q["id"]: self._changed(qid))
+            # user-only signals, wired after the default is in place. Bound
+            # methods only (0.9.11 G5): a lambda capturing the form outlives
+            # these widgets as a zombie connection once the wizard closes.
+            w.currentIndexChanged.connect(self.user_touched)
+            w._gf = q["id"]
             if q.get("editable"):
-                w.lineEdit().textEdited.connect(lambda _t, qid=q["id"]: self._changed(qid))
+                w.lineEdit().textEdited.connect(self.user_touched)
+                w.lineEdit()._gf = q["id"]
             return w
         w = QLineEdit()
         w.setPlaceholderText(q.get("placeholder", ""))
-        w.textEdited.connect(lambda _t, qid=q["id"]: self._changed(qid))
+        w.textEdited.connect(self.user_touched)
+        w._gf = q["id"]
         return w
+
+    def user_touched(self, _):
+        self._changed(self.sender()._gf)
 
     def values(self):
         out = {}
@@ -779,9 +787,11 @@ class _ProjectPage(QWizardPage):
         form.addRow("Create inside", row)
         self._preview = QLabel("")
         form.addRow("", self._preview)
+        # 0.9.11 (G5): signal-to-signal relays — plain Qt, no Python callable
+        # in the connection to outlive the page's widgets.
         for w in (self._name,):
-            w.textChanged.connect(lambda: self.completeChanged.emit())
-        self._loc.textChanged.connect(lambda: self.completeChanged.emit())
+            w.textChanged.connect(self.completeChanged)
+        self._loc.textChanged.connect(self.completeChanged)
 
     def _pick(self):
         d = QFileDialog.getExistingDirectory(self, "Create the game inside…", self._loc.text() or "")

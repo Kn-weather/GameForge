@@ -1,5 +1,5 @@
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-GAMEFORGE · 0.9.10 · REPO TREE TABLE OF CONTENTS
+GAMEFORGE · 0.9.11 · REPO TREE TABLE OF CONTENTS
 GameForge is the owner's no-code desktop editor (PySide6 + ruamel.yaml) for the
 YAML data + the asset manifests of CRITICAL ELEMENTS: ROGUE TYRANTS — and for any
 folder of block-style YAML data. This is its repository table of contents: every
@@ -18,7 +18,7 @@ in the repo so the packaged .exe is always one clone away. Transient caches
 ══════════════════════════════════════════════════════════════════════════════════════════════════
 PATH                                                                WHAT LIVES HERE
 AI_CODER.md                                                         the guide for AI coding assistants working via GameForge
-CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.9.6)
+CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.9.11)
 GameForge.exe                                                       the packaged Windows executable (PyInstaller onefile) — the root
                                                                     copy of dist\GameForge.exe, refreshed by build_exe.bat
 .gitignore                                                          the caches and runtime state that never ship —
@@ -38,7 +38,7 @@ requirements.txt                                                    the tested d
 pytest.ini                                                          the test suite's config, at the repo root so `python -m pytest`
                                                                     finds testpaths and -x — returned to the root at 0.9.4 (the
                                                                     reorganization had moved it into build/, where pytest never looks)
-version.txt                                                         the current version stamp (v0.9.4)
+version.txt                                                         the current version stamp (v0.9.11)
 build/                                                              the editor's source and build tooling — the 0.9.4 reorganization
                                                                     layout: the six modules live here
 build/gameforge.py                                                  the entry point — `py build\gameforge.py docs\sample` starts the
@@ -47,16 +47,35 @@ build/gameforge.py                                                  the entry po
                                                                     holds only main()
 build/gameforge_assets.py                                           the Assets page (0.9): the byte-checking helpers (PNG/IHDR, OGG/WAV,
                                                                     the family classification, the manifest row shape) and AssetsMixin —
-                                                                    the tree, the per-key panel, Replace file… and Add new key…
+                                                                    the tree, the per-key panel, Replace file… and Add new key…;
+                                                                    0.9.11 (G5) adds the animation previewer (one clock per
+                                                                    window, a bound-method timeout) — and every panel
+                                                                    button now connects through a bound method
+                                                                    (panel_button), never a lambda capturing the window
 build/gameforge_build.py                                            BuildMixin — Project (the per-folder build command / folder / play
                                                                     file / drop-down lists), Build (Ctrl+B) with the streamed output and
-                                                                    the build-error jump, Play
+                                                                    the build-error jump, Play; 0.9.11 (G5): the Browse
+                                                                    buttons and the streamed output connect through
+                                                                    bound methods (browse_clicked / proc_out /
+                                                                    proc_err) — no lambdas capturing the window
 build/gameforge_core.py                                             the data layer, no Qt: the version, the user-folder paths, the
                                                                     shared YAML instance, the strict {dotted.ref} dialect, Doc and
                                                                     Profile
 build/gameforge_editor.py                                           EditorMixin — the YAML tabs: the entry list and field widgets, add /
                                                                     duplicate / delete, undo / redo, copy / paste, new files, open /
-                                                                    reload, backup / save / restore
+                                                                    reload, backup / save / restore; 0.9.11 (G5):
+                                                                    the learned linked drop-downs, the broken-link
+                                                                    flagging (red rows + the log), the Layout-tab
+                                                                    routing — and the field editors connect
+                                                                    through bound methods (check_flipped /
+                                                                    text_typed / commit_edit), never lambdas
+build/gameforge_layout.py                                           the Layout tab (0.9.11, G5): layout_markers (the conventions — a
+                                                                    zones: group's numbers as h-bands, _x/_y keys as
+                                                                    lines, bracket lists one per element, percentages
+                                                                    excluded), StageView (the to-scale canvas with
+                                                                    drag-to-edit) and LayoutMixin — drag writes through
+                                                                    the same remember/undo stack, bracket lists keep
+                                                                    their '[a, b, c]' form
 build/gameforge_log.py                                              the observability pair (0.9.1): the error log (Log / LOG), the hooks
                                                                     that capture unhandled exceptions, thread errors and Qt warnings,
                                                                     and the Debug window
@@ -69,7 +88,9 @@ build/gameforge_newgame.py                                          the New game
 build/gameforge_window.py                                           the Main window — the menu bar (0.9.9: File/Edit/Assets/Game/View/Help,
                                                                     every action one shared QAction) + the slim loop toolbar, the tabs,
                                                                     the splitter, the output dock, the discard guard; assembles the
-                                                                    four mixins (Editor + Assets + Build + NewGame)
+                                                                    five mixins (Editor + Assets + Build + NewGame + Layout) and hosts
+                                                                    the Layout canvas (0.9.11); closeEvent stops the
+                                                                    animation clock
 build/build_exe.bat                                                 the Windows one-click build — installs ..\requirements.txt (the root pins),
                                                                     runs PyInstaller with the workspace at build\GameForge and the output at
                                                                     dist\, bundles engine/ + starter/ into the .exe (--add-data, 0.9.8) and
@@ -136,6 +157,7 @@ docs/Patch Notes/v0.9.7_PATCH_NOTES.md                              the 0.9.7 G2
 docs/Patch Notes/v0.9.8_PATCH_NOTES.md                              the 0.9.8 AI handoff release notes
 docs/Patch Notes/v0.9.9_PATCH_NOTES.md                              the 0.9.9 menu-bar organization release notes
 docs/Patch Notes/v0.9.10_PATCH_NOTES.md                             the 0.9.10 G1 decouple release notes
+docs/Patch Notes/v0.9.11_PATCH_NOTES.md                             the 0.9.11 G5 editor-tools release notes
 docs/sample/                                                        a sample YAML folder to try the editor standalone (moved under docs/
                                                                     by the reorganization)
 docs/sample/characters.yaml                                         the sample roster entry (hero)
@@ -172,9 +194,15 @@ tests/test_engine.py                                                the G2 engin
 tests/test_g1.py                                                    the G1 decouple suite (0.9.10) — project.yaml read,
                                                                     the audio-only Assets tab, flat sprites, channel
                                                                     discovery, the Add degradation, the warning
+tests/test_g5.py                                                    the G5 editor-tools suite (0.9.11) — the linked
+                                                                    dropdowns, the broken-link flagging, the
+                                                                    animation previewer, the Layout tab, and the
+                                                                    zombie-connection regressions (the mid-session
+                                                                    abort, fixed by bound-method connections)
 tests/test_rt_realdata.py                                           the optional real-data gate — runs against a copy of the Rogue
                                                                     Tyrants settings when GF_RT_SETTINGS points at one; skips with a
-                                                                    reason otherwise
+                                                                    reason otherwise; 0.9.11: the expected tree gains
+                                                                    the Layout tab
 version/                                                            the release archives — one folder per shipped version (the owner's
                                                                     known-good snapshots; the pre-update backups the plan's delivery
                                                                     rules call for)
@@ -186,7 +214,11 @@ version/v0.9.3/gameforge-e0-0.9.3.zip                               the E0 deliv
 version/v0.9.8/                                                     the pre-update backup of the 0.9.9 menu-bar delivery (the
                                                                     0.9.8 copies of exactly the files it replaces — the rollback point)
 version/v0.9.8/gameforge-handoff-0.9.8.zip                          the zip that holds those 0.9.8 copies
+version/v0.9.10/                                                     the pre-update backup of the 0.9.11 G5 delivery (the
+                                                                    0.9.10 copies of exactly the files it replaces —
+                                                                    the rollback point)
+version/v0.9.10/gameforge-g5-0.9.10-preupdate.zip                    the zip that holds those 0.9.10 copies
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-90 paths mapped (76 files, 14 folders) — hand-maintained: update this map in the
-same commit that changes the tree · GameForge 0.9.10 · 2027-01-01
+95 paths mapped (80 files, 15 folders) — hand-maintained: update this map in the
+same commit that changes the tree · GameForge 0.9.11 · 2027-01-01
 ══════════════════════════════════════════════════════════════════════════════════════════════════

@@ -1,58 +1,86 @@
-GameForge 0.9.10 — phase G1 (plan v3): the decouple
-Base commit: 0d022f711e72ad619a397899cdef755b54b3e084  ("cleanup", 2027-01-01)
-Zip: gameforge-g1-0.9.10.zip — the editor reads the GameForge project
-     format (project.yaml) and the Assets page opens for any project
-     declaring the manifests; Rogue Tyrants unchanged (its five real-data
-     checks green). Plus the .gitignore that stops the recurring cache
-     commits. No data format, profile or backup changed.
+GameForge 0.9.11 — phase G5 (plan v3): the editor tools
+Base commit: 1947e9d (v0.9.10, 2027-01-01)
+Zip: gameforge-g5-0.9.11.zip — linked drop-downs that learn the ids
+     across your files, broken-link flagging before the build, the
+     animation previewer on the Assets page, and the Layout tab
+     (drag a line, the number moves in the game). Plus the fix for the
+     mid-session abort (bound-method connections — see below). No data
+     format, profile or backup changed.
 
 NEW FILES:
-  tests/test_g1.py                          8 checks: project.yaml, the
-                                            audio-only Assets tab (the Test
-                                            Game shape), flat sprites,
-                                            channel discovery, Add
-                                            degradation, the warning
-  .gitignore                                __pycache__/, *.pyc, caches and
-                                            runtime state never ship
-  docs/Patch Notes/v0.9.10_PATCH_NOTES.md   the release notes + owner steps
-  version/v0.9.8/gameforge-handoff-0.9.8.zip  the renamed archive (was
-                                            gameforge-menu-0.9.8.zip —
-                                            mislabeled; DELETE.txt retires
-                                            the old name)
+  build/gameforge_layout.py                the Layout tab: layout_markers
+                                            (zones/_x/_y/bracket-list
+                                            conventions), StageView (the
+                                            to-scale drag-to-edit canvas),
+                                            LayoutMixin (drag writes through
+                                            the same undo stack)
+  tests/test_g5.py                         16 checks: the linked dropdowns,
+                                            the broken-link flagging, the
+                                            animation previewer, the Layout
+                                            tab, the markers units, and the
+                                            two zombie-connection
+                                            regressions
+  docs/Patch Notes/v0.9.11_PATCH_NOTES.md  the release notes + owner steps
+  version/v0.9.10/gameforge-g5-0.9.10-preupdate.zip
+                                          the pre-update backup: the 0.9.10
+                                            copies of exactly the files this
+                                            delivery replaces (the rollback
+                                            point, per the delivery rules)
 
 CHANGED FILES:
-  build/gameforge_core.py        Profile.detect() reads ../project.yaml
-                                  (name/build_command/build_folder/play_file);
-                                  the build.py heuristic is the fallback;
-                                  APP_VERSION 0.9.10
-  build/gameforge_editor.py      the Assets-page gate: project.yaml OR
-                                  build.py as the root marker; per-manifest
-                                  misshape warnings
-  build/gameforge_assets.py      asset_docs() optional members (graphics
-                                  and/or audio; sprites.yaml optional);
-                                  fill_assets flat sprites + channel
-                                  discovery; show_asset/paint_asset/
-                                  replace_file guards; add_asset_key
-                                  degrades to the supported shapes
-  README.md                       the project-format paragraph; the Assets
-                                  page conditions; 0.9.10 line
-  CHANGELOG.md                    the 0.9.10 entry
-  version.txt                     v0.9.10
-  docs/Repo Tree Table Of Contents.txt  +.gitignore +test_g1.py +the 0.9.10
-                                  rows; the archive rename; stamps
-  DELETE.txt                      THIS — build/pytest.ini, build/
-                                  __pycache__/, docs/ENGINE_FORMAT_SPEC.md,
-                                  the renamed archive
-  MANIFEST.txt                    THIS
+  build/gameforge.py            the 0.9.11 docstring entry
+  build/gameforge_core.py       G5's link-check core (ref_of / walk_refs /
+                                  resolve_ref / check_refs); APP_VERSION
+                                  0.9.11
+  build/gameforge_editor.py     the learned linked drop-downs; the
+                                  broken-link red rows + status bar + log;
+                                  the Layout-tab routing; the field editors
+                                  connect through bound methods
+                                  (check_flipped / text_typed / commit_edit)
+  build/gameforge_assets.py     the animation previewer (one clock per
+                                  window, bound-method timeout, stops on
+                                  leave/close); asset_docs allows an empty
+                                  families/models/statics; every panel
+                                  button connects through panel_button
+  build/gameforge_build.py      the Browse buttons and the streamed output
+                                  connect through bound methods
+                                  (browse_clicked / proc_out / proc_err)
+  build/gameforge_newgame.py    the wizard's question widgets connect
+                                  through bound methods (user_touched) and
+                                  the completeness relays are plain
+                                  signal-to-signal
+  build/gameforge_window.py     Main gains LayoutMixin (5th) + the Layout
+                                  canvas; closeEvent stops the clock
+  tests/test_rt_realdata.py     the expected RT tree gains the Layout tab
+                                  (13 tabs)
+  README.md                     the editor-tools section; the Limits lines
+                                  (linked dropdowns, Layout conventions);
+                                  the 0.9.11 suite line
+  CHANGELOG.md                  the 0.9.11 entry
+  version.txt                   v0.9.11
+  docs/Repo Tree Table Of Contents.txt  +gameforge_layout.py +test_g5.py
+                                  +the 0.9.11 rows +version/v0.9.10/; the
+                                  G5 notes on the changed modules; stamps
+  DELETE.txt                    THIS — nothing to delete (kept so the
+                                  extract step is uniform)
+  MANIFEST.txt                  THIS
 
-TEST RESULTS (headless Linux — Debian 13, Python 3.12.16, PySide6 6.12.1,
+THE CRASH FIX (in every changed module): panel/editor widgets used to
+connect signals to lambdas capturing the window; the tree's clear()
+C++-deletes those widgets at every tab switch and selection, and the
+connection's Python callable outlived its sender as a zombie that held
+the window — a later event loop (a build's QProcess stream) then
+aborted the process with a Bus error. Reproduced standalone, bisected
+to the captured lambda, and fixed by connecting bound methods only
+(Qt cleans up QObject-to-QObject connections itself). The two
+regression tests in test_g5.py abort the interpreter on the old wiring
+and pass on the new.
+
+TEST RESULTS (headless Linux — Python 3.12.16, PySide6 6.12.1,
 ruamel.yaml 0.19.1, pytest 9.0.2):
-  Without a Rogue Tyrants copy (plan v3 gate):  104 passed, 5 skipped.
+  Without a Rogue Tyrants copy (plan v3 gate):  120 passed, 5 skipped.
   With GF_RT_SETTINGS at a copy of the game's
   settings/ (11 files round-trip byte-for-byte,
-  the exact tree grouping unchanged):           109 passed.
-  The owner's 0.9.9 menu-bar work was reviewed on the pushed tree first:
-  101/101 there (six menus, shared QActions by identity, the slim toolbar,
-  the output-panel fix, the exit guard) — all green, nothing to fix.
-  .exe build + Windows manual check: NOT VERIFIED (no source change
-  affects it beyond the version constant; rebuild at leisure).
+  the exact tree grouping + the new Layout tab): 125 passed.
+  .exe build + Windows manual check: NOT VERIFIED (no packaging change
+  — only source; rebuild at leisure).

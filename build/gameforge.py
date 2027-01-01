@@ -98,6 +98,20 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      only), audio grouping by the channels the cues declare; each
      manifest stands alone, a misshapen one named on the status bar. The
      recurring cache commits are stopped at the root by .gitignore.
+0.9.11 (G5, plan v3): the editor tools. Linked drop-downs: a field's
+     choices learn the entry ids of the files it references (a field
+     links to a file when any of its values is one of that file's ids),
+     so picking from the list can never name a missing id. Broken-link
+     flagging: every {a.b.c} ref is resolved against the folder on load
+     and the moment it is typed - a broken one is red in the tree,
+     counted on the status bar and logged, before any build. The
+     animation previewer: picking a sprite family on the Assets page
+     plays its preferred clip at the clip's own fps, right in the panel.
+     The Layout tab: a to-scale stage view of layout.yaml (zones as
+     horizontal bands, _x/_y anchors as lines, bracket lists as one line
+     per element) with drag-to-move - the drop writes the number back
+     through the editor's own undo/dirty/dialect path, so Save all ->
+     Build -> Play shows the move in game.
 """
 
 import sys

@@ -18,9 +18,10 @@ from gameforge_editor import EditorMixin
 from gameforge_assets import AssetsMixin
 from gameforge_build import BuildMixin
 from gameforge_newgame import NewGameMixin
+from gameforge_layout import LayoutMixin, StageView
 
 
-class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, QMainWindow):
+class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, LayoutMixin, QMainWindow):
     """The GameForge window: one tab per file, one entry per top-level key,
     the Assets tab when the game's manifests are present."""
 
@@ -29,6 +30,7 @@ class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, QMainWindow):
         self.folder, self.docs, self.goto, self.proc = None, [], None, None
         self.clip = None
         self.assets_ok, self.last_asset_doc = False, None
+        self.layout_ok = False
         self.debug_win = None
         self.resize(1100, 700)
         self.search = QLineEdit(placeholderText="Search this tab"); self.search.textChanged.connect(self.fill_list)
@@ -38,6 +40,9 @@ class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, QMainWindow):
         split = QSplitter(); split.addWidget(self.names); split.addWidget(self.fields); split.setSizes([320, 720])
         box = QWidget(); layout = QVBoxLayout(box)
         for w in (self.tabs, self.search, split): layout.addWidget(w)
+        self.split = split
+        self.layout_view = StageView(); self.layout_view.hide()
+        layout.addWidget(self.layout_view)
         self.setCentralWidget(box)
         self.out = QPlainTextEdit(readOnly=True)
         self.outd = QDockWidget("Build output", self); self.outd.setWidget(self.out)
@@ -137,7 +142,7 @@ class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, QMainWindow):
         game = f" - {self.profile.game}" if getattr(self, "profile", None) and self.profile.game else ""
         star = " *" if any(d.dirty() for d in self.docs) else ""
         self.setWindowTitle(f"GameForge{game} - {self.folder or 'no folder open'}{star}")
-        if self.tabs.count() == len(self.docs) + (1 if self.assets_ok else 0):
+        if self.tabs.count() == len(self.docs) + (1 if self.assets_ok else 0) + (1 if self.layout_ok else 0):
             for i, d in enumerate(self.docs):
                 self.tabs.setTabText(i, d.path.stem.replace("_", " ").title() + (" (error)" if d.error else "") + (" *" if d.dirty() else ""))
     def doc(self):
@@ -150,7 +155,9 @@ class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, QMainWindow):
     def discard_ok(self):
         if not any(d.dirty() for d in self.docs): return True
         return QMessageBox.question(self, "Unsaved changes", "Discard unsaved changes?") == QMessageBox.Yes
-    def closeEvent(self, e): e.accept() if self.discard_ok() else e.ignore()
+    def closeEvent(self, e):
+        self._stop_anim()          # G5: never leave a timer past the window's life
+        e.accept() if self.discard_ok() else e.ignore()
     def debug(self):
         """0.9.1: F12 / Debug — the live log window (non-modal; the log files
         are never touched from here)."""

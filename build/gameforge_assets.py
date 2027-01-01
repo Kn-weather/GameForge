@@ -11,7 +11,7 @@ import shutil
 from pathlib import Path
 from ruamel.yaml.comments import CommentedMap
 from ruamel.yaml.scalarstring import SingleQuotedScalarString
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtWidgets import (QFileDialog, QInputDialog, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QTreeWidgetItem)
@@ -93,9 +93,11 @@ class AssetsMixin:
         ok_a = a is not None and isinstance(a.data.get("audio"), dict)
         if not (ok_g or ok_a):
             return None
-        ok_s = s is None or (isinstance(s.data.get("families"), dict)
-                             and isinstance(s.data.get("models"), dict)
-                             and isinstance(s.data.get("statics"), (dict, list)))
+        # an EMPTY families/models/statics (`statics:` with no rows) is a
+        # fresh catalog; a file whose keys are MISSING (a foreign shape)
+        # still refuses — the C1 rule, kept
+        ok_s = s is None or all(k in s.data and (s.data[k] is None or isinstance(s.data[k], (dict, list)))
+                                for k in ("families", "models", "statics"))
         if not ok_s:
             return None
         return (g if ok_g else None, a if ok_a else None, s)
@@ -127,6 +129,7 @@ class AssetsMixin:
         channel. G1 (0.9.10): without sprites.yaml the families/models/
         statics groups don't appear and sprite keys list flat; without a
         manifest that side is simply absent."""
+        self._stop_anim()                              # G5: the panel is rebuilding
         trio = self.asset_docs()
         if not trio: return
         gfx, aud, spr = trio
@@ -136,7 +139,10 @@ class AssetsMixin:
         self.fields.clear()
         self.names.blockSignals(True); self.names.clear()
         au = aud.data["audio"] if aud else {}
-        sp = spr.data if spr else None
+        sp = dict(spr.data) if spr else None
+        if sp is not None:                      # empty catalogs parse as None
+            for k in ("families", "models", "statics"):
+                sp[k] = sp.get(k) or {}
         text = self.search.text().lower()
         def leaf(parent, kind, key):
             if text and text not in key.lower(): return None
@@ -202,9 +208,68 @@ class AssetsMixin:
         if doc.data[group_name][key] != old:
             item.setForeground(0, QColor("#d97706"))          # a swapped row
 
+    # ── G5 (0.9.11): the animation previewer ─────────────────────────────
+    # ONE timer per window, created once and never re-created, wired to a
+    # bound method. The mid-session abort this guards against turned out to
+    # be panel widgets' lambdas capturing the window (see button() below) —
+    # per-selection timers were never the culprit, but a single clock whose
+    # timeout lands on a bound method is still the shape that cannot dangle.
+    def _anim_clock(self):
+        t = getattr(self, "_anim_clock_timer", None)
+        if t is None:
+            t = QTimer(self)
+            t.timeout.connect(self._anim_tick)
+            self._anim_clock_timer = t
+        return t
+
+    def _anim_tick(self):
+        lab = getattr(self, "_anim_lab", None)
+        frames = getattr(self, "_anim_frames", None)
+        if lab is None or not frames:
+            return self._anim_clock().stop()
+        self._anim_i = (getattr(self, "_anim_i", 0) + 1) % len(frames)
+        lab.setPixmap(frames[self._anim_i])
+
+    def _stop_anim(self):
+        self._anim_clock().stop()
+        self._anim_lab = None
+        self._anim_frames = None
+
+    def _anim_preview(self, gfx, fam, clips):
+        """Play the family's preferred clip (idle, else the first) at its
+        declared fps — the frames flip right in the panel, so the owner sees
+        the animation without building. Frames whose PNG is missing are
+        skipped; a single frame shows as a static preview."""
+        clip = next((c for c in ("idle", "walk", "attack") if c in clips), next(iter(clips), None))
+        if clip is None or gfx is None:
+            return
+        keys = frame_keys(fam, {clip: clips[clip]})
+        frames = []
+        root = self.repo_root()
+        for key in keys:
+            e = gfx.data["sprites"].get(key)
+            src = root / str(e.get("file", "")) if isinstance(e, dict) else None
+            pm = QPixmap(str(src)) if src and src.is_file() else None
+            if pm is not None and not pm.isNull():
+                frames.append(pm.scaled(220, 220, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        meta = clips[clip]
+        row = QTreeWidgetItem(self.fields, [f"{clip} (animated)"])
+        lab = QLabel(f"{len(frames)} frame(s) on disk")
+        self.fields.setItemWidget(row, 1, lab)
+        if len(frames) < 2:
+            if frames:
+                lab.setPixmap(frames[0])
+            return
+        fps = max(1, int(meta.get("fps", 4) or 4))
+        self._anim_lab = lab
+        self._anim_frames = frames
+        self._anim_i = 0
+        self._anim_clock().start(max(20, 1000 // fps))   # the clip's own speed (capped)
+
     def show_asset(self):
         """The right panel: a key's file, size, format and preview, with the
         Replace button; a group node explains itself and offers Add new key."""
+        self._stop_anim()                             # G5: one animation at a time
         trio = self.asset_docs()
         if not trio: return
         gfx, aud, spr = trio
@@ -215,9 +280,16 @@ class AssetsMixin:
         def row(label, value=""):
             r = QTreeWidgetItem(self.fields, [label, str(value)])
             return r
-        def button(caption, fn):
+        def button(caption, kind, name=None):
             r = QTreeWidgetItem(self.fields, [""])
-            b = QPushButton(caption); b.clicked.connect(fn)
+            b = QPushButton(caption)
+            # 0.9.11 (G5): the click goes through a bound method, never a
+            # lambda capturing the window. The tree's clear() C++-deletes this
+            # button at every tab switch; a lambda connection survives it as
+            # a zombie that aborts a later event loop (a mid-session Bus
+            # error). A QObject-to-QObject connection Qt cleans up itself.
+            b.clicked.connect(self.panel_button)
+            b._gf = (kind, name)
             self.fields.setItemWidget(r, 1, b)
         if data[0] == "assetgroup":
             kind, name = data[1], data[2]
@@ -236,7 +308,8 @@ class AssetsMixin:
                     row("Facing", display(block.get("facing", "west")) if "facing" in block else "west")
                     row("Clips", ", ".join(f"{c} ×{clips[c].get('frames')} @{clips[c].get('fps')}fps"
                                              for c in clips))
-                button("Add new key…  (a new frame for a clip)", lambda: self.add_asset_key("frame", name))
+                    self._anim_preview(gfx, name, clips)     # G5: the clip plays right here
+                button("Add new key…  (a new frame for a clip)", "frame", name)
             elif kind == "models":
                 if spr is None: return
                 row("The party models", "the nine runtime ids, each bound to its pack family in sprites.yaml")
@@ -246,13 +319,13 @@ class AssetsMixin:
             elif kind == "statics":
                 if spr is None: return
                 row("The statics", f"{len(spr.data['statics'])} single-image keys — the closed catalog")
-                button("Add new key…  (a new static)", lambda: self.add_asset_key("static"))
+                button("Add new key…  (a new static)", "static")
             else:
                 if aud is None: return
                 au = aud.data["audio"]
                 for ch in self._audio_channels(au):
                     row(f"{ch} channel", f"{sum(1 for r in au.values() if isinstance(r, dict) and (str(r.get('channel')).strip() or 'sfx') == ch)} cues")
-                button("Add new key…  (a new cue)", lambda: self.add_asset_key("audio"))
+                button("Add new key…  (a new cue)", "audio")
             self.fields.expandAll()
             return
         kind, key = data[1], data[2]
@@ -294,8 +367,18 @@ class AssetsMixin:
                     row("Preview", "the file does not decode as a PNG — the build will refuse it")
         else:
             row("File status", "missing — the build will refuse this key")
-        button("Replace file…", self.replace_file)
+        button("Replace file…", "replace")
         self.fields.expandAll()
+
+    def panel_button(self):
+        """The Assets panel's one click handler — every panel button lands
+        here, with its payload riding the button itself (see button() above:
+        bound methods only, so no connection outlives its sender)."""
+        kind, name = self.sender()._gf
+        if kind == "replace":
+            self.replace_file()
+        else:
+            self.add_asset_key(kind, name)
     # ── 0.9: Replace file… / Add new key… — the no-code art & sound swap ───
     def asset_dest(self, kind, key, fmt, spr):
         """Where a swap lands: assets_src/ under the key's own path (the

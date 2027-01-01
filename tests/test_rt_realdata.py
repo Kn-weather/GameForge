@@ -49,7 +49,9 @@ class TestRealData:
     def test_assets_tab_present(self, win, app, rtcopy):            # C-07
         win.load(rtcopy)
         app.processEvents()
-        assert win.assets_ok and win.tabs.count() == 12 and win.tabs.tabText(11) == "Assets"
+        assert win.assets_ok and win.tabs.tabText(11) == "Assets"
+        # 0.9.11 (G5): RT's layout.yaml also opens the Layout tab beside it
+        assert win.tabs.count() == 13 and win.tabs.tabText(12) == "Layout"
 
     def test_every_tab_renders(self, win, app, rtcopy):             # C-08
         win.load(rtcopy)
