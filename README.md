@@ -1,6 +1,6 @@
 # GameForge
 
-A no-code editor for game data stored in YAML files. Point it at a folder: each file becomes a tab, each top-level entry appears in the list, and you edit its fields on the right. The Build and Play buttons close the loop — edit, save, build, play, without writing code or hand-editing YAML. And since 0.9, when the folder is the **Rogue Tyrants** `settings/` folder, an **Assets** tab turns the game's art & sound manifest into the same no-code loop: pick a key, replace its file, build, play. Since 0.9.1, an error log and a Debug window (F12) make failures visible instead of silent — and a committed test suite (`py -m pytest`) keeps every promise re-checkable. 0.9.2 hardens that set before it ships: Restore can no longer silently discard a pending edit, and `requirements.txt` pins the tested dependency versions for the suite and the .exe build. 0.9.3 (E0) splits the source into focused modules — `gameforge.py` stays the entry point and the import surface; nothing user-facing changed. 0.9.4 repairs the repo's folder reorganization (the source now lives in `build/`, the sample in `docs/`, the release archives in `version/`) so the one-command suite, the one-click .exe build and every doc point at the new layout again. 0.9.5 (C0, plan v3) closes plan v2: the README's game-repo snapshot path is corrected and the E2 section classification carries the owner's ruling as the approved record. 0.9.6 adds the **New game wizard and the AI Game Maker**: an in-editor interview that creates a game project folder and writes the two documents an AI coding assistant builds the game from. 0.9.7 (G2) adds **the engine and the starter**: every New game… project now ships a working clicker built by GameForge's own engine — and the whole loop runs with nothing installed. 0.9.8 makes **the AI handoff one click**: every project carries HANDOFF.md and exports as the single-zip upload an AI builds from — proven end to end by the owner's Test Game (an AI-built game that checks, builds, plays, saves and edits in GameForge).
+A no-code editor for game data stored in YAML files. Point it at a folder: each file becomes a tab, each top-level entry appears in the list, and you edit its fields on the right. The Build and Play buttons close the loop — edit, save, build, play, without writing code or hand-editing YAML. And since 0.9, when the folder is the **Rogue Tyrants** `settings/` folder, an **Assets** tab turns the game's art & sound manifest into the same no-code loop: pick a key, replace its file, build, play. Since 0.9.1, an error log and a Debug window (F12) make failures visible instead of silent — and a committed test suite (`py -m pytest`) keeps every promise re-checkable. 0.9.2 hardens that set before it ships: Restore can no longer silently discard a pending edit, and `requirements.txt` pins the tested dependency versions for the suite and the .exe build. 0.9.3 (E0) splits the source into focused modules — `gameforge.py` stays the entry point and the import surface; nothing user-facing changed. 0.9.4 repairs the repo's folder reorganization (the source now lives in `build/`, the sample in `docs/`, the release archives in `version/`) so the one-command suite, the one-click .exe build and every doc point at the new layout again. 0.9.5 (C0, plan v3) closes plan v2: the README's game-repo snapshot path is corrected and the E2 section classification carries the owner's ruling as the approved record. 0.9.6 adds the **New game wizard and the AI Game Maker**: an in-editor interview that creates a game project folder and writes the two documents an AI coding assistant builds the game from. 0.9.7 (G2) adds **the engine and the starter**: every New game… project now ships a working clicker built by GameForge's own engine — and the whole loop runs with nothing installed. 0.9.8 makes **the AI handoff one click**: every project carries HANDOFF.md and exports as the single-zip upload an AI builds from — proven end to end by the owner's Test Game (an AI-built game that checks, builds, plays, saves and edits in GameForge). 0.9.9 organizes the window: a real **menu bar** (File / Edit / Assets / Game / View / Help) and a slim toolbar carrying the loop — every action one shared QAction, so no shortcut changed.
 
 It was built for Rogue Tyrants (`settings/` folder), but works on any folder of block-style YAML data.
 
@@ -60,13 +60,30 @@ Every game made through **New game…** builds on the same shared runtime, carri
 
 The build validates the way Rogue Tyrants' does: a bad dialect line fails with the file and line, a broken `{ref}` names the path, a manifest row whose file is missing, the wrong size, or not really a PNG/OGG/WAV fails with the **key named** — bad art can't ship silently. And the build is deterministic: same inputs, same bytes.
 
+## The window (0.9.9 — the menu bar and the slim toolbar)
+
+Every action in the editor lives in the menu bar, organized by what it touches:
+
+| Menu | What it holds |
+|---|---|
+| **File** | New file · Open folder… (Ctrl+O) · Save all (Ctrl+S) · Save a copy… (Ctrl+Shift+S) · Reload (F5) · Restore backup… · Exit |
+| **Edit** | Undo (Ctrl+Z) · Redo (Ctrl+Y) · Copy (Ctrl+C) · Paste (Ctrl+V) · Add entity (Ctrl+N) · Duplicate (Ctrl+D) · Delete entity · Add field (Ctrl+Shift+N) · Delete field |
+| **Assets** | Replace file… · Add new key… — the art & sound swaps (they say so when you're on a YAML tab) |
+| **Game** | New game… · AI handoff… · Project… · Build (Ctrl+B) · Play (Ctrl+P) |
+| **View** | Build output (bring the panel back after closing it) · Debug window (F12) |
+| **Help** | About GameForge |
+
+The toolbar keeps the high-frequency loop one click away — **New game… · Open folder · Save all · Undo · Redo · Add entity · Duplicate · Delete entity · Build · Play · AI handoff…** — and every toolbar button is the same action object as its menu item, so the two can never drift apart. Menus open with Alt+F, Alt+E, Alt+A, Alt+G, Alt+V, Alt+H; every shortcut is unchanged.
+
+Closing the Build output panel used to be one-way — only a new build brought it back. **View → Build output** toggles it, and the menu stays in sync with the panel.
+
 ## The no-code loop
 
-| Button | Shortcut | What it does |
-|---|---|---|
-| Project | | Set the game name, build command, build folder, play file and drop-down lists — both path fields have a **Browse** picker |
-| Build | Ctrl+B | Save if asked, then run the game's own build command |
-| Play | Ctrl+P | Open the built game file |
+| Action | Shortcut | Where | What it does |
+|---|---|---|---|
+| Project | | Game menu | Set the game name, build command, build folder, play file and drop-down lists — both path fields have a **Browse** picker |
+| Build | Ctrl+B | Game menu + toolbar | Save if asked, then run the game's own build command |
+| Play | Ctrl+P | Game menu + toolbar | Open the built game file |
 
 - Open a `settings` folder whose parent holds `build.py` and `index.html`, and the project fills itself in: build command `python build.py`, play file `index.html`. If your machine needs `py build.py` instead, change it once in Project.
 - The Browse pickers open where the field already points: the build folder picker at the build folder, the play file picker at the game file (offering `*.html` first, then anything).
@@ -95,7 +112,7 @@ Open the Rogue Tyrants `settings/` folder and the last tab is **Assets**: the wh
 Failures used to be silent: the windowed .exe has no console, so an error inside a button or a slot just vanished. Now everything is captured.
 
 - The **log** lives in `GameForge/logs` in your user folder, never inside a game folder — the last 5 files at 1 MB each. Each record carries the time, level, editor version, action, file and the full traceback; no passwords and no whole file contents are ever written. Captured: unhandled exceptions (including inside Qt slots), thread errors, Qt warnings, build failures, and builds that fail to start.
-- The **Debug window** (F12 or the Debug button) shows the log live with Info/Warning/Error filters, the versions and the open folder at the top. **Copy report** puts a paste-anywhere report on the clipboard; **Open log folder** reveals the files; **Clear view** empties the display only — the files stay.
+- The **Debug window** (F12 or View → Debug window) shows the log live with Info/Warning/Error filters, the versions and the open folder at the top. **Copy report** puts a paste-anywhere report on the clipboard; **Open log folder** reveals the files; **Clear view** empties the display only — the files stay.
 - Errors also show a short plain message in the app (the status bar), not only in the log. And if logging itself fails, the editor keeps running — logging can never take the app down.
 
 ## Your data files
@@ -176,7 +193,7 @@ calling anything done. Hand it to any AI you enlist.
 
 ## Testing
 
-The committed suite (0.9.8) runs headless on any machine — Qt offscreen, a throwaway HOME, scripted dialogs — and stops on the first failure. Run it from the repo root (where `pytest.ini` lives):
+The committed suite (0.9.9) runs headless on any machine — Qt offscreen, a throwaway HOME, scripted dialogs — and stops on the first failure. Run it from the repo root (where `pytest.ini` lives):
 
 ```
 py -m pip install -r requirements.txt

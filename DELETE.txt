@@ -1,17 +1,23 @@
 DELETE ON PUSH — paths relative to the GameForge repo root:
 
   build/pytest.ini
-    Re-committed by the "Create Test Game GameForge Output.zip" push. Pytest
+    Re-committed by the "Create Test Game GameForge Output" push. Pytest
     reads the repo-root pytest.ini (which ships in this zip); the copy in
     build/ is a stale duplicate. The repo carries exactly one.
+    [Carried from the 0.9.8 delivery — still present at the 0.9.9 base
+    commit f61620c, so the deletion is re-listed here.]
 
   build/__pycache__/            (the whole folder — 7 .pyc files)
     Python caches, committed by the same push (GitHub Desktop's
     commit-everything sweep). They are regenerated locally on every run and
     never ship. The tree map's own rule: transient caches are never mapped.
+    [Carried from the 0.9.8 delivery — still present at the 0.9.9 base.]
 
   docs/ENGINE_FORMAT_SPEC.md
     A duplicate of engine/FORMAT.md (the 0.9.7 delivery artifact committed
     with the Test Game pushes). Two copies always drift — the owner's own
     Dev-RPT0.2 lesson. engine/FORMAT.md is the one source; the README links
     it. This zip's README and tree map no longer reference the docs copy.
+    [Carried from the 0.9.8 delivery — still present at the 0.9.9 base.]
+
+No new deletions in the 0.9.9 menu-bar delivery — it changes files only.

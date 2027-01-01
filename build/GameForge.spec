@@ -5,7 +5,7 @@ a = Analysis(
     ['gameforge.py'],
     pathex=[],
     binaries=[],
-    datas=[],
+    datas=[('E:/Downloads/Kinshi Games/GameForge/build/../engine', 'engine'), ('E:/Downloads/Kinshi Games/GameForge/build/../starter', 'starter')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

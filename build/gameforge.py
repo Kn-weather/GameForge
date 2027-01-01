@@ -80,6 +80,15 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      returns the finished game as a zip with the fresh build and an honest
      report. build_exe.bat now bundles engine/ + starter/ into the .exe
      (PyInstaller --add-data), so New game… works from the packaged app.
+0.9.9 (the menu bar): the window gets a real menu bar — File / Edit /
+     Assets / Game / View / Help — and the toolbar slims down to the
+     high-frequency loop (New game · open/save · undo/redo · entity add,
+     duplicate, delete · Build/Play · AI handoff). Every action is one
+     shared QAction (owned by the window, added to its menu and the
+     toolbar), so the two can never drift apart and no shortcut changed.
+     New: View -> Build output reopens a closed output panel (it used to
+     be one-way), and Help -> About GameForge shows the version and the
+     repo. No editor behavior, data format, profile or backup changed.
 """
 
 import sys

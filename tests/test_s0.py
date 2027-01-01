@@ -13,7 +13,8 @@ import os, sys
 from pathlib import Path
 
 import pytest
-from PySide6.QtWidgets import QApplication, QLineEdit
+from PySide6.QtGui import QKeySequence
+from PySide6.QtWidgets import QApplication, QLineEdit, QMessageBox, QToolBar
 
 import gameforge as gf
 from conftest import CALLS, SCRIPT, SAMPLE
@@ -596,3 +597,89 @@ class TestLogAndDebug:
     def test_w9_documented(self):                                    # W9 stays doc-only
         readme = (REPO / "README.md").read_text(encoding="utf-8")
         assert "BOM" in readme                       # the normalization is documented
+
+
+# ═══ The 0.9.9 chrome: the menu bar and the slim toolbar ═══════════════════
+
+class TestMenuBar:
+    """One regression test per 0.9.9 promise: a real menu bar (File / Edit /
+    Assets / Game / View / Help), every action in its logical home, the slim
+    toolbar, and every action ONE shared QAction — so the menu and the
+    toolbar can never drift apart and no shortcut changed."""
+    def menu(self, win, title):
+        return next(a.menu() for a in win.menuBar().actions() if a.text() == title)
+
+    def item(self, win, title, text):
+        return next(a for a in self.menu(win, title).actions()
+                    if not a.isSeparator() and a.text() == text)
+
+    def test_six_menus(self, win, app):                              # r_menu
+        assert [a.text() for a in win.menuBar().actions()] == \
+            ["&File", "&Edit", "&Assets", "&Game", "&View", "&Help"]
+
+    def test_every_action_in_its_menu_home(self, win, app):          # r_menu
+        expect = {"&File": ["New file", "Open folder\u2026", "Save all",
+                            "Save a copy\u2026", "Reload", "Restore backup\u2026", "Exit"],
+                  "&Edit": ["Undo", "Redo", "Copy", "Paste", "Add entity", "Duplicate",
+                            "Delete entity", "Add field", "Delete field"],
+                  "&Assets": ["Replace file\u2026", "Add new key\u2026"],
+                  "&Game": ["New game\u2026", "AI handoff\u2026", "Project\u2026",
+                            "Build", "Play"],
+                  "&View": ["Build output", "Debug window"],
+                  "&Help": ["About GameForge"]}
+        for title, texts in expect.items():
+            got = [a.text() for a in self.menu(win, title).actions() if not a.isSeparator()]
+            assert got == texts, title
+
+    def test_shortcuts_unchanged(self, win, app):                     # r_menu
+        for key, want in [("open", "Ctrl+O"), ("save", "Ctrl+S"), ("save_as", "Ctrl+Shift+S"),
+                         ("undo", "Ctrl+Z"), ("redo", "Ctrl+Y"), ("copy", "Ctrl+C"),
+                         ("paste", "Ctrl+V"), ("add", "Ctrl+N"), ("duplicate", "Ctrl+D"),
+                         ("add_field", "Ctrl+Shift+N"), ("build", "Ctrl+B"),
+                         ("play", "Ctrl+P"), ("reload", "F5"), ("debug", "F12")]:
+            assert win.acts[key].shortcut() == QKeySequence(want), key
+
+    def test_toolbar_is_the_slim_loop(self, win, app):                # r_menu
+        bar = win.findChild(QToolBar)
+        acts = [a for a in bar.actions() if not a.isSeparator()]
+        assert [a.text() for a in acts] == ["New game\u2026", "Open folder\u2026",
+                "Save all", "Undo", "Redo", "Add entity", "Duplicate", "Delete entity",
+                "Build", "Play", "AI handoff\u2026"]
+        by_text = {a.text(): a for a in win.acts.values()}      # the shared-QAction rule:
+        for a in acts:                                          # every toolbar button IS
+            assert a is by_text[a.text()]                       # its menu action, one object
+
+    def test_closed_output_panel_reopens_from_view(self, win, app):  # r_menu2 (the one-way gap)
+        out = self.item(win, "&View", "Build output")
+        assert not out.isChecked() and not win.outd.isVisible()  # starts hidden
+        out.trigger(); app.processEvents()
+        assert win.outd.isVisible()                              # the fix: it comes back
+        win.outd.close(); app.processEvents()
+        assert not out.isChecked()                               # and the X syncs back
+
+    def test_about_shows_the_version(self, win, app, monkeypatch):   # r_menu3
+        seen = []
+        monkeypatch.setattr(QMessageBox, "about",
+                            staticmethod(lambda *a, **k: seen.append(a) or QMessageBox.Ok))
+        self.item(win, "&Help", "About GameForge").trigger(); app.processEvents()
+        assert seen and gf.APP_VERSION in seen[0][2]
+
+    def test_menu_actions_reach_the_editor(self, win, app, tmp_path):   # r_menu4
+        CALLS["mb"].clear()                                   # the menu items hit the real slots
+        self.item(win, "&File", "New file").trigger(); app.processEvents()
+        assert CALLS["mb"] and CALLS["mb"][0][0] == "information"
+        CALLS["mb"].clear()
+        win.load(fresh(tmp_path, "menu-wired", src=SAMPLE))
+        self.item(win, "&Assets", "Replace file\u2026").trigger(); app.processEvents()
+        assert any(len(c) > 2 and "Assets tab" in c[2] for c in CALLS["mb"])
+        self.item(win, "&Edit", "Add entity").trigger(); app.processEvents()
+        assert "new_id" in win.doc().data and win.doc().dirty()
+
+    def test_exit_rides_the_discard_guard(self, win, app, tmp_path): # r_menu5
+        win.load(fresh(tmp_path, "menu-exit", src=SAMPLE))
+        self.item(win, "&Edit", "Add entity").trigger(); app.processEvents()
+        assert win.doc().dirty()                             # a pending edit, so Exit must ask
+        CALLS["mb"].clear()
+        self.item(win, "&File", "Exit").trigger(); app.processEvents()
+        assert CALLS["mb"] and CALLS["mb"][0] == ("question", "Unsaved changes")
+        assert not win.isVisible()                          # the scripted Yes closes it
