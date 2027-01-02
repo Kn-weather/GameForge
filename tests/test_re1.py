@@ -292,7 +292,7 @@ class TestStarterPlatformer:
         win.load(STARTER_PF / "settings"); app.processEvents()
         assert win.profile.game == "Starter Platformer"
         names = {win.tabs.tabText(i) for i in range(win.tabs.count())}
-        for tab in ("Theme", "Balance", "Entities", "Graphics", "Assets"):
+        for tab in ("Theme", "Balance", "Entities", "Graphics", "Assets", "Level"):
             assert tab in names, f"the {tab} tab must open"
 
 

@@ -19,9 +19,10 @@ from gameforge_assets import AssetsMixin
 from gameforge_build import BuildMixin
 from gameforge_newgame import NewGameMixin
 from gameforge_layout import LayoutMixin, StageView
+from gameforge_level import LevelMixin, LevelView
 
 
-class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, LayoutMixin, QMainWindow):
+class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, LayoutMixin, LevelMixin, QMainWindow):
     """The GameForge window: one tab per file, one entry per top-level key,
     the Assets tab when the game's manifests are present."""
 
@@ -31,6 +32,7 @@ class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, LayoutMixin, QMai
         self.clip = None
         self.assets_ok, self.last_asset_doc = False, None
         self.layout_ok = False
+        self.level_ok = False           # VE1: the world layer's Level tab
         self.debug_win = None
         self.resize(1100, 700)
         self.search = QLineEdit(placeholderText="Search this tab"); self.search.textChanged.connect(self.fill_list)
@@ -43,6 +45,8 @@ class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, LayoutMixin, QMai
         self.split = split
         self.layout_view = StageView(); self.layout_view.hide()
         layout.addWidget(self.layout_view)
+        self.level_view = LevelView(); self.level_view.hide()
+        layout.addWidget(self.level_view)
         self.setCentralWidget(box)
         self.out = QPlainTextEdit(readOnly=True)
         self.outd = QDockWidget("Build output", self); self.outd.setWidget(self.out)
@@ -142,7 +146,8 @@ class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, LayoutMixin, QMai
         game = f" - {self.profile.game}" if getattr(self, "profile", None) and self.profile.game else ""
         star = " *" if any(d.dirty() for d in self.docs) else ""
         self.setWindowTitle(f"GameForge{game} - {self.folder or 'no folder open'}{star}")
-        if self.tabs.count() == len(self.docs) + (1 if self.assets_ok else 0) + (1 if self.layout_ok else 0):
+        if self.tabs.count() == len(self.docs) + (1 if self.assets_ok else 0) \
+                + (1 if self.layout_ok else 0) + (1 if self.level_ok else 0):
             for i, d in enumerate(self.docs):
                 self.tabs.setTabText(i, d.path.stem.replace("_", " ").title() + (" (error)" if d.error else "") + (" *" if d.dirty() else ""))
     def doc(self):

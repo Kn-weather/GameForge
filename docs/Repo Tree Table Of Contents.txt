@@ -1,5 +1,5 @@
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-GAMEFORGE · 0.10.3 · REPO TREE TABLE OF CONTENTS
+GAMEFORGE · 0.10.4 · REPO TREE TABLE OF CONTENTS
 GameForge is the owner's no-code desktop editor (PySide6 + ruamel.yaml) for the
 YAML data + the asset manifests of CRITICAL ELEMENTS: ROGUE TYRANTS — and for any
 folder of block-style YAML data. This is its repository table of contents: every
@@ -18,7 +18,7 @@ in the repo so the packaged .exe is always one clone away. Transient caches
 ══════════════════════════════════════════════════════════════════════════════════════════════════
 PATH                                                                WHAT LIVES HERE
 AI_CODER.md                                                         the guide for AI coding assistants working via GameForge
-CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.10.3)
+CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.10.4)
 DELETE.txt                                                          the strays this delivery retires - this one: nothing (the sheet
                                                                     ships so the extract-and-commit step reads the same every time)
 GameForge.exe                                                       the packaged Windows executable (PyInstaller onefile) — the root
@@ -41,7 +41,7 @@ requirements.txt                                                    the tested d
 pytest.ini                                                          the test suite's config, at the repo root so `python -m pytest`
                                                                     finds testpaths and -x — returned to the root at 0.9.4 (the
                                                                     reorganization had moved it into build/, where pytest never looks)
-version.txt                                                         the current version stamp (v0.10.3)
+version.txt                                                         the current version stamp (v0.10.4)
 .github/workflows/                                                  the repo's CI/CD (GFW7, 0.9.16)
 .github/workflows/deploy-web.yml                                    the GameForge Web deployment — GitHub's
                                                                     branch deployment only offers root or
@@ -87,6 +87,10 @@ build/gameforge_layout.py                                           the Layout t
                                                                     drag-to-edit) and LayoutMixin — drag writes through
                                                                     the same remember/undo stack, bracket lists keep
                                                                     their '[a, b, c]' form
+build/gameforge_level.py                                            the Level tab (VE1, 0.10.4) - levels.yaml to scale with its real
+                                                                    tiles, entities draggable to their grid position (the drop writes
+                                                                    x/y through remember(): undo, dirty, the dialect); unknown letters
+                                                                    flag red, only entities.yaml is ever written
 build/gameforge_log.py                                              the observability pair (0.9.1): the error log (Log / LOG), the hooks
                                                                     that capture unhandled exceptions, thread errors and Qt warnings,
                                                                     and the Debug window
@@ -270,6 +274,8 @@ docs/Patch Notes/v0.10.0_PATCH_NOTES.md                             the 0.10.0 R
 docs/Patch Notes/v0.10.1_PATCH_NOTES.md                             the 0.10.1 RE2 release notes - input, camera, collision,
 docs/Patch Notes/v0.10.2_PATCH_NOTES.md                             the 0.10.2 RE3 release notes - sprite animation playback, the
 docs/Patch Notes/v0.10.3_PATCH_NOTES.md                             the 0.10.3 AP1 release notes - the AI pack runtime, the Kenshi
+docs/Patch Notes/v0.10.4_PATCH_NOTES.md                             the 0.10.4 VE1 release notes - the Level tab, the drag loop,
+                                                                    the guardrails
                                                                     test, the creatures in the starter
                                                                     catalog born validated, the knight walks
                                                                     tilemaps; the platformer plays
@@ -388,6 +394,12 @@ tests/test_ap1.py                                                   the AP1 suit
                                                                     cooldown + drops + spawns, wander/guard/eat/heal), and the
                                                                     per-engine KENSHI TEST: an editor-made creature row follows,
                                                                     the wolf stalks and hunts, the drop lands in the gold
+tests/test_ve1.py                                                   the VE1 suite (0.10.4) - the read path (the model, unknown
+                                                                    letters, malformed sheets), the tab in the editor (present/
+                                                                    absent, the combo, the chrome), the done-when loop (drag ->
+                                                                    yaml -> build -> the game's DATA), undo/redo, only-entities-
+                                                                    written, red flags, placeholders, and the real mouse drag's
+                                                                    grid snap
 tools/                                                              the maintainer tooling (GFW1, 0.9.12)
 tools/export_questionnaire.py                                       writes shared/new_game_questions.json from the
                                                                     Python bank — the bank is the authority, the
@@ -464,6 +476,9 @@ version/v0.10.1/gameforge-re3-0.10.1-preupdate.zip                  the zip that
 version/v0.10.2/                                                    the pre-update backup of the 0.10.3 AP1 delivery (the 0.10.2
                                                                     copies of exactly the files it replaces - the rollback point)
 version/v0.10.2/gameforge-ap1-0.10.2-preupdate.zip                  the zip that holds those 0.10.2 copies
+version/v0.10.3/                                                    the pre-update backup of the 0.10.4 VE1 delivery (the 0.10.3
+                                                                    copies of exactly the files it replaces - the rollback point)
+version/v0.10.3/gameforge-ve1-0.10.3-preupdate.zip                  the zip that holds those 0.10.3 copies
 web/                                                                the GameForge Web static site (GFW2+GFW4,
                                                                     0.9.14): no framework, no build step, no
                                                                     backend — the New Game interview + the
@@ -514,6 +529,6 @@ web/assets/base-project.manifest.json                               the package'
                                                                     the save-key template, build date, SHA-256,
                                                                     file count
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-197 paths mapped (164 files, 33 folders) — hand-maintained: update this map in the
-same commit that changes the tree · GameForge 0.10.3 · 2027-01-02
+200 paths mapped (166 files, 34 folders) — hand-maintained: update this map in the
+same commit that changes the tree · GameForge 0.10.4 · 2027-01-02
 ══════════════════════════════════════════════════════════════════════════════════════════════════

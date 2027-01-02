@@ -18,6 +18,7 @@ from gameforge_core import (BACKUPS, CONFIG, HOME, REF_RX, LOOSE_REF_RX, Doc,
                             Profile, blank, convert, display, dump, is_group,
                             label_of, lookup, ref_of, resolve_ref, check_refs,
                             used)
+from gameforge_level import level_model
 from gameforge_log import LOG
 
 class Combo(QComboBox):
@@ -98,6 +99,12 @@ class EditorMixin:
         self.layout_ok = self.layout_doc() is not None
         if self.layout_ok:
             self.tabs.addTab("Layout")
+        # VE1 (plan v4): the Level tab — the world layer's levels.yaml to
+        # scale, entities draggable to their grid position
+        lv_model = level_model({x.path.name: x.data for x in self.docs if not x.error})
+        self.level_ok = self.level_doc() is not None and bool(lv_model["levels"])
+        if self.level_ok:
+            self.tabs.addTab("Level")
         self.tabs.blockSignals(False); self.fill_list()
         try:
             HOME.mkdir(exist_ok=True); CONFIG.write_text(str(folder.resolve()), encoding="utf-8")
@@ -164,7 +171,10 @@ class EditorMixin:
         self._stop_anim()                            # G5: leaving the Assets panel stops the clip
         if self.layout_view.isVisible() and not self.on_layout():
             self.leave_layout()                      # G5: restore the YAML chrome
+        if self.level_view.isVisible() and not self.on_level():
+            self.leave_level()                       # VE1: restore the YAML chrome
         if self.on_layout(): return self.fill_layout()
+        if self.on_level(): return self.fill_level()
         if self.on_assets(): return self.fill_assets(select=select)
         select = select if select is not None else self.key()
         d = self.doc(); self.fields.clear()
@@ -198,7 +208,7 @@ class EditorMixin:
 
     def show_entity(self, *_):
         self.fields.clear(); self.refs = []
-        if self.on_layout(): return                  # G5: the canvas owns this tab
+        if self.on_layout() or self.on_level(): return   # G5/VE1: a canvas owns its tab
         if self.on_assets(): return self.show_asset()
         d, path = self.doc(), self.key()
         if d is None or path is None: return
@@ -315,7 +325,7 @@ class EditorMixin:
         QTimer.singleShot(0, self.show_entity); self.title()
     def add_field(self):
         self.commit()
-        if self.on_assets() or self.on_layout(): return self.assets_only("Add field")
+        if self.on_assets() or self.on_layout() or self.on_level(): return self.assets_only("Add field")
         if self.key() is None or (self.key() == self.group()):
             return QMessageBox.information(self, "Add field", "Pick an entry on the left first.")
         target = lookup(self.doc().data, self.key())
@@ -345,7 +355,7 @@ class EditorMixin:
         self.refresh()
     def delete_field(self):
         self.commit()                      # 0.9.1 (D2)
-        if self.on_assets() or self.on_layout(): return self.assets_only("Delete field")
+        if self.on_assets() or self.on_layout() or self.on_level(): return self.assets_only("Delete field")
         ref = self.selected()
         if not ref: return
         box, k = ref
@@ -374,14 +384,14 @@ class EditorMixin:
     def add(self):
         self.commit()
         if self.on_assets(): return self.add_asset_key()
-        if self.on_layout(): return self.assets_only("Add entity")
+        if self.on_layout() or self.on_level(): return self.assets_only("Add entity")
         d = self.doc()
         if not d or d.error: return
         group = self.group()
         self.insert(group, blank(next(iter(d.data[group[0]].values()))) if group else {"name": ""})
     def duplicate(self):
         self.commit()
-        if self.on_assets() or self.on_layout(): return self.assets_only("Duplicate")
+        if self.on_assets() or self.on_layout() or self.on_level(): return self.assets_only("Duplicate")
         if self.key():
             suggest = self.key()[-1] + "_copy"; n = 2
             box = lookup(self.doc().data, self.key()[:-1])
@@ -389,7 +399,7 @@ class EditorMixin:
             self.insert(self.key()[:-1], copy.deepcopy(lookup(self.doc().data, self.key())), suggest)
     def delete(self):
         self.commit()                      # 0.9.1 (D2)
-        if self.on_assets() or self.on_layout(): return self.assets_only("Delete")
+        if self.on_assets() or self.on_layout() or self.on_level(): return self.assets_only("Delete")
         path = self.key()
         if not path or QMessageBox.question(self, "Delete", f"Delete {path[-1]} and everything in it? Other entries that use this ID are not updated.") != QMessageBox.Yes: return
         d = self.doc(); d.remember(); del lookup(d.data, path[:-1])[path[-1]]; self.fill_list()
@@ -400,6 +410,12 @@ class EditorMixin:
             if d and d.undo:
                 d.redo.append(copy.deepcopy(d.data)); d.data = d.undo.pop()
                 self.fill_layout()
+            return
+        if self.on_level():
+            d = self.doc_by_name("entities.yaml")
+            if d and d.undo:
+                d.redo.append(copy.deepcopy(d.data)); d.data = d.undo.pop()
+                self.fill_level()
             return
         if self.on_assets():
             trio = self.asset_docs()
@@ -422,6 +438,12 @@ class EditorMixin:
                 d.undo.append(copy.deepcopy(d.data)); d.data = d.redo.pop()
                 self.fill_layout()
             return
+        if self.on_level():
+            d = self.doc_by_name("entities.yaml")
+            if d and d.redo:
+                d.undo.append(copy.deepcopy(d.data)); d.data = d.redo.pop()
+                self.fill_level()
+            return
         if self.on_assets():
             trio = self.asset_docs()
             d = self.last_asset_doc
@@ -443,7 +465,7 @@ class EditorMixin:
     def copy(self):
         if self.text_focus(): return                    # let the text edit copy text
         self.commit()
-        if self.on_assets() or self.on_layout(): return self.assets_only("Copy")
+        if self.on_assets() or self.on_layout() or self.on_level(): return self.assets_only("Copy")
         ref, path = self.selected(), self.key()
         if ref:
             box, k = ref
@@ -460,7 +482,7 @@ class EditorMixin:
     def paste(self):
         if self.text_focus(): return                    # let the text edit paste text
         self.commit()
-        if self.on_assets() or self.on_layout(): return self.assets_only("Paste")
+        if self.on_assets() or self.on_layout() or self.on_level(): return self.assets_only("Paste")
         d = self.doc()
         if not d or d.error: return
         if not self.clip:

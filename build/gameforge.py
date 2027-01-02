@@ -260,6 +260,26 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      respawn at their sheet spawn if they fall. The slime placeholder
      art joins the generator (one body, two brains - the Kenshi idea
      in miniature). v1 games still build byte-identical.
+0.10.4 (VE1, plan v4): the Level tab - the editor starts consuming the
+     world layer. build/gameforge_level.py: levels.yaml renders to
+     scale (the Layout tab's proven QWidget+QPainter drag pattern, not
+     QGraphicsView - the plan's own risk-table answer: 'exactly how the
+     Layout tab grew'), tiles from tiles.yaml through the graphics
+     manifest, the entities.yaml rows drawn at their sheet positions,
+     and dragging an entity rewrites its x/y - grid-snapped, through
+     remember() (undo, dirty, the dialect) - so Save all -> Build ->
+     Play shows the move in game (the plan's done-when, a standing
+     check: drag -> yaml -> build -> the game's DATA carries the new
+     position). Guardrails: unknown tile letters flag red before any
+     build (status + log, the broken-link spirit), missing art draws a
+     named placeholder, IDs never change, only entities.yaml is ever
+     written, multiple levels pick from a combo, and every guard site
+     the Layout tab occupies gained the Level tab (the entity tools,
+     undo/redo, the tab chrome). The tab appears for any folder whose
+     levels.yaml parses with a drawable level - the starter-platformer
+     is the reference. Editor-only: no engine, starter or build change
+     (the web package is byte-identical but for the manifest's version
+     step).
 """
 
 import sys
