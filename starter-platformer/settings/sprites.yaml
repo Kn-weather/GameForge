@@ -14,7 +14,7 @@ families:
       fps: 4
       frames: 1
     walk:
-      fps: 8
+      fps: 10
       frames: 2
   slime:
     name: 'Slime'
@@ -22,7 +22,7 @@ families:
       fps: 4
       frames: 2
     walk:
-      fps: 6
+      fps: 12
       frames: 2
 models:
 statics:

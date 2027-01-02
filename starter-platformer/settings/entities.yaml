@@ -17,14 +17,14 @@ knight:
 flag:
   name: 'The Flag'
   sprite: 'flag'
-  x: 1792
-  y: 576
+  x: 1312
+  y: 128
 pet_slime:
   name: 'Loyal Slime'
   sprite: 'slime_idle_1'
   ai: 'pet_follow'
   team: 'allies'
-  x: 224
+  x: 160
   y: 576
   size: 32
   health: 60
@@ -35,8 +35,8 @@ wild_slime:
   sprite: 'slime_idle_1'
   ai: 'wolf_hunter'
   team: 'enemies'
-  x: 1180
-  y: 576
+  x: 1504
+  y: 288
   size: 32
   health: 30
   damage: 8
