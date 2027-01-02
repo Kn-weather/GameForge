@@ -17,6 +17,18 @@ sprites:
   knight_walk_2:
     file: 'assets_src/sprites/knight_walk_2.png'
     size: 217
+  slime_idle_1:
+    file: 'assets_src/sprites/slime_idle_1.png'
+    size: 173
+  slime_idle_2:
+    file: 'assets_src/sprites/slime_idle_2.png'
+    size: 169
+  slime_walk_1:
+    file: 'assets_src/sprites/slime_walk_1.png'
+    size: 173
+  slime_walk_2:
+    file: 'assets_src/sprites/slime_walk_2.png'
+    size: 169
   tile_grass:
     file: 'assets_src/sprites/tile_grass.png'
     size: 215

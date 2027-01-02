@@ -18,7 +18,8 @@ game lives in `game/`, `settings/` and `assets_src/`.
   engine/          the shared engine (read-only for the game)
     FORMAT.md      this file
     js/            core, icons, audio, save, loop
-                   (+ scene, render when the project declares format: 2)
+                   (+ scene, render, input, camera, collide, tiles, anim,
+                   ai - the world layer, when format: 2)
     css/base.css   the stage/frame machinery + theme variables
   game/            THIS game's code
     index.html     the body markup fragment (optional)
@@ -147,6 +148,16 @@ Every scalar in every settings file is addressable at build time:
   and reports the current frame KEY — also kept on `.key` for draw
   hooks), plus the Ent-level hook `ent.play(clip)` (forwards to
   `ent.anim` when the game set one). A one-frame clip shows as a still.
+- **ai** *(format: 2)* — the AI pack runtime (below): `AI.init()` starts
+  the 8 Hz think tick; `AI.drive(ent, level, def)` wires a body from its
+  entity-sheet row (stats, team, brain, gravity + tile physics, the
+  derived family's walk/idle clips); `AI.isEnemy(a, b)` reads teams;
+  `AI.hurt(ent, dmg)` (creatures die by brain rules — on_death effects
+  then removed; a brainless body like the player is the game's
+  business); `AI.onDrop = (gold, ent) => …` is the game's presentation
+  hook for `drop gold N` effects (currency is a game concern, not a
+  brain concern); `AI.drops.gold` accumulates. Driven creatures that
+  fall off the world respawn at their sheet spawn.
 
 ## Assets — the manifests (the GameForge Assets-page format)
 
@@ -288,8 +299,83 @@ graphics manifest`). At runtime, `Anim('knight', DATA.sprites.families.
 knight)` plays the clips (`ent.play('walk')` + `ent.anim.frame(dt)` —
 the module list above).
 
-Arriving in later engine phases (documented as they land): the AI pack
-runtime (`ai.js`, AP1) — behavior as data, the Kenshi FCS idea.
+### The brains — settings/ai_packs.yaml + teams.yaml (AP1)
+
+A creature's brain is data, never code — the Kenshi FCS idea: make a
+new animal, give it the *follow player* pack, and it is a pet. A pack
+is a **priority-ordered list of behavior PHRASES** plus event
+reactions; list order IS the priority — the first phrase whose
+condition passes steers the creature until it finishes or a row above
+starts passing (an interrupt — flee at low health — is just a row
+above). The phrases are single-quoted strings in flow lists (the
+strict dialect's list shape):
+
+```yaml
+# settings/ai_packs.yaml
+pet_follow:
+  name: 'Loyal Pet'
+  behaviors: ['flee enemies when health_below 30',
+              'follow players distance 2']
+wolf_hunter:
+  name: 'Wolf Hunter'
+  behaviors: ['attack players allies when target_within 20',
+              'wander radius 5 pause 2']
+  events:
+    on_death: ['drop gold 15']
+```
+
+**The vocabulary is CLOSED** (engine/js/ai.js implements exactly this —
+a phrase the engine doesn't know **fails the build naming the pack and
+the phrase**):
+
+- Behaviors: `move_toward <team>` · `follow <team> [distance N]` ·
+  `flee <team>` · `attack <team> [<team>…]` · `wander [radius N]
+  [pause S]` · `guard` · `eat <team>` · `heal <team> [amount N]`.
+- Conditions (`when …`): `health_below N` · `health_above N` ·
+  `hunger_above N` · `target_within N` · `every Ns` (absent = always).
+- Events → effects: `on_death` / `on_touch` / `on_spawn`, each a list
+  of `drop gold N` · `play_cue <cue>` · `spawn <entity_id>` — **a pack
+  pointing at a missing entity id fails the build naming it**, and a
+  cue must be declared in the audio manifest.
+
+Teams (Kenshi's factions, sized down) declare their relations, and an
+entity joins one by name:
+
+```yaml
+# settings/teams.yaml
+players:
+  name: 'The Player'
+  allies: ['allies']
+  enemies: ['enemies']
+```
+
+```yaml
+# settings/entities.yaml — a row with ai: is a CREATURE
+pet_slime:
+  name: 'Loyal Slime'
+  sprite: 'slime_idle_1'
+  ai: 'pet_follow'        # the pack (must be declared)
+  team: 'allies'          # the faction (must be declared)
+  x: 224
+  y: 576
+  size: 32
+  health: 60
+  damage: 0
+  speed: 180
+```
+
+The game spawns every entity row with an `ai:` field through
+`AI.drive` (the starter-platformer shows the whole loop in three
+lines) — **a new creature created in GameForge's editor is a new row:
+it appears and thinks, zero code.** The runtime thinks on a slow tick
+(~8 Hz, never per frame) and steers per frame; creatures walk
+(gravity + `moveAndCollide`), play their derived family's clips (walk
+while moving, idle at rest) and respawn at their sheet spawn if they
+fall off the world. The hunger economy `eat` will feed on arrives with
+the world clock (AP3).
+
+Arriving in later engine phases (documented as they land): the world
+clock, patrol routes and the hunger economy (AP3).
 
 ## The build
 

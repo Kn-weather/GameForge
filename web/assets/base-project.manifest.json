@@ -1,10 +1,10 @@
 {
   "package": "base-project.v1.zip",
   "template_version": 1,
-  "gameforge_version": "0.10.2",
-  "format_fingerprint": "sha256:b836b06c1d221d1e3b77638ef776f5f000c88e1b5ecd066656c9287cf25d7433",
+  "gameforge_version": "0.10.3",
+  "format_fingerprint": "sha256:6b52e253b62bde5da1a6bdfbba8fbc0902963afb5aac3d158fa653bf43b0fab4",
   "save_key_template": "gameforge_starter_clicker_v1",
   "build_date": "2027-01-02",
-  "package_sha256": "sha256:f30109868fb2d8a350a9d83fabab2b5d002772709c3900276e543a43495bc879",
-  "file_count": 26
+  "package_sha256": "sha256:12547cf4dbc8a88d9014662ee319e024cd908b0bdd2b6f45db28eb7c116982f0",
+  "file_count": 27
 }

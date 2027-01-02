@@ -1,0 +1,16 @@
+# The factions (the world layer - engine/FORMAT.md): every entity with
+# a brain declares its team; packs name teams in their phrases
+# ('follow players distance 2'). Allies and enemies are flow lists of
+# team ids - Kenshi's factions, sized down. IDs are permanent.
+players:
+  name: 'The Player'
+  allies: ['allies']
+  enemies: ['enemies']
+allies:
+  name: 'Friends of the Player'
+  allies: ['players']
+  enemies: ['enemies']
+enemies:
+  name: 'Foes'
+  allies: []
+  enemies: ['players', 'allies']

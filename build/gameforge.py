@@ -236,6 +236,30 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      v1 games still build byte-identical (the exclusion check is
      declaration-position now - 'Anim' inside requestAnimationFrame is
      not a declaration).
+0.10.3 (AP1, plan v4): the AI pack runtime - behavior as data, the
+     Kenshi FCS idea. engine/js/ai.js (format: 2 only): the closed
+     vocabulary (move_toward, follow, flee, attack, wander, guard,
+     eat, heal), phrase conditions (health_below/health_above/
+     hunger_above N, target_within N, every Ns), events on_death/
+     on_touch/on_spawn with effects drop gold N / play_cue / spawn,
+     the 8 Hz think tick (priority order - first phrase whose
+     condition passes steers; an interrupt is a row above), teams
+     (teams.yaml: allies/enemies lists), and entity rows with ai:/
+     team:/stats fields. Behaviors are PHRASES - single-quoted flow
+     lists (the dialect has no flow maps; the plan's 'conditions are
+     phrases' made literal) - and the build validates every one:
+     unknown behavior/condition/team/cue/entity fails naming the pack
+     and the phrase. THE KENSHI TEST passes: a new creature created in
+     the editor (an entities.yaml row + pet_follow) follows the player
+     with zero code - proven per browser engine; the starter's pet
+     slime follows, the wild slime stalks (target_within 20) and
+     hunts, its touch damages the knight, the knight's death respawns
+     him, and its on_death drop lands in the game's gold (AI.onDrop -
+     presentation is a game concern). Driven creatures walk with
+     gravity + moveAndCollide, play their derived family's clips, and
+     respawn at their sheet spawn if they fall. The slime placeholder
+     art joins the generator (one body, two brains - the Kenshi idea
+     in miniature). v1 games still build byte-identical.
 """
 
 import sys

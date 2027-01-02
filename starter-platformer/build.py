@@ -35,7 +35,7 @@ OUT_FILE = "index.html"
 
 ENGINE_JS = ("core.js", "icons.js", "audio.js", "save.js", "loop.js")
 ENGINE_JS_V2 = ("scene.js", "render.js", "input.js", "camera.js",
-                "collide.js", "tiles.js", "anim.js")   # the world layer (RE1-RE3) - format: 2 only
+                "collide.js", "tiles.js", "anim.js", "ai.js")   # the world layer (RE1-AP1) - format: 2 only
 ENGINE_CSS = ("base.css",)
 
 # ── the strict dialect, as regular expressions (RT's exact rules) ─────────
@@ -341,6 +341,37 @@ def validate_entities(settings, assets):
             fail(f"{fname}: {eid}",
                  f"sprite '{spr}' is not in the graphics manifest - declare it under "
                  f"sprites: in settings/graphics.yaml (or pick a declared key)")
+        # AP1: the body may carry a brain and a team; stats are bare numbers
+        for k in ("health", "damage", "speed", "size", "hunger"):
+            v = ent.get(k)
+            if v is None:
+                continue
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
+                fail(f"{fname}: {eid}", f"{k} must be a bare number (>= 0)")
+        ai = ent.get("ai")
+        if ai is not None:
+            if not isinstance(ai, str) or not ai:
+                fail(f"{fname}: {eid}", "ai must be a single-quoted ai_packs.yaml id")
+            packs = settings.get("ai_packs")
+            if not isinstance(packs, Node):
+                fail(f"{fname}: {eid}",
+                     f"ai '{ai}' - no settings/ai_packs.yaml (a pack file must declare it)")
+            if ai not in packs:
+                fail(f"{fname}: {eid}",
+                     f"ai '{ai}' is not declared in ai_packs.yaml - add the pack "
+                     f"(or pick a declared one)")
+        team = ent.get("team")
+        if team is not None:
+            if not isinstance(team, str) or not team:
+                fail(f"{fname}: {eid}", "team must be a single-quoted teams.yaml id")
+            teams = settings.get("teams")
+            if not isinstance(teams, Node):
+                fail(f"{fname}: {eid}",
+                     f"team '{team}' - no settings/teams.yaml (a teams file must declare it)")
+            if team not in teams:
+                fail(f"{fname}: {eid}",
+                     f"team '{team}' is not declared in teams.yaml - add the team "
+                     f"(or pick a declared one)")
 
 
 def validate_tiles(settings, assets):
@@ -422,6 +453,148 @@ def validate_levels(settings):
                     fail(f"{fname}: {lid}: row {r}, column {c}",
                          f"unknown letter {ch!r} - declare its tile in settings/tiles.yaml "
                          f"(or use '.' for empty / 'P' for the player spawn)")
+
+
+def validate_teams(settings):
+    """settings/teams.yaml (AP1): the factions - each team declares its
+    allies and enemies (flow lists of team ids). Sized down from Kenshi's
+    factions to exactly what a pack phrase can name. Errors name the team."""
+    fname = "teams.yaml"
+    teams = settings["teams"]
+    if not isinstance(teams, Node):
+        fail(fname, "the file must be a group of named teams")
+    ids = set(teams)
+    for tid, t in teams.items():
+        if not isinstance(t, Node):
+            fail(f"{fname}: {tid}", "must be a row (name, allies, enemies), not a bare value")
+        if not isinstance(t.get("name"), str) or not t["name"]:
+            fail(f"{fname}: {tid}", "name must be a single-quoted display name")
+        for k in ("allies", "enemies"):
+            v = t.get(k)
+            if not isinstance(v, list):
+                fail(f"{fname}: {tid}", f"{k} must be a list of team ids - [allies] or []")
+            for ref in v:
+                if not isinstance(ref, str):
+                    fail(f"{fname}: {tid}", f"{k} entries must be single-quoted team ids")
+                if ref not in ids:
+                    fail(f"{fname}: {tid}", f"{k}: '{ref}' is not a team in this file")
+    return ids
+
+
+# the closed AI vocabularies (AP1) - the runtime's exact sets
+AI_BEHAVIORS = ("move_toward", "follow", "flee", "attack", "wander",
+                "guard", "eat", "heal")
+AI_CONDITIONS = ("health_below", "health_above", "hunger_above",
+                 "target_within", "every")
+AI_EVENTS = ("on_death", "on_touch", "on_spawn")
+AI_TEAM_BEHAVIORS = ("move_toward", "follow", "flee", "eat", "heal")
+
+
+def _ai_num(tokens, i, pack, phrase, what):
+    """One bare number from a phrase at token i; returns (value, next_i)."""
+    if i >= len(tokens):
+        fail("ai_packs.yaml: " + pack, f"'{phrase}' - {what} needs a bare number")
+    v = tokens[i]
+    if not re.fullmatch(r"\d+(?:\.\d+)?", str(v)):
+        fail(f"ai_packs.yaml: {pack}: '{phrase}'",
+             f"{what} must be a bare number - got {v!r}")
+    return (int(v) if "." not in str(v) else float(v)), i + 1
+
+
+def _ai_cond(tokens, i, pack, phrase):
+    """The 'when <condition>' tail of a phrase (starts at the condition id)."""
+    if i >= len(tokens):
+        fail(f"ai_packs.yaml: {pack}: '{phrase}'", "when needs a condition after it")
+    cid = tokens[i]
+    if cid not in AI_CONDITIONS:
+        fail(f"ai_packs.yaml: {pack}: '{phrase}'",
+             f"condition '{cid}' is not one - {', '.join(AI_CONDITIONS)} "
+             f"(health_below 30, every 5s, ...)")
+    if cid == "every":
+        if i + 1 >= len(tokens) or not re.fullmatch(r"\d+s", str(tokens[i + 1])):
+            fail(f"ai_packs.yaml: {pack}: '{phrase}'", "every needs seconds - every 5s")
+        return
+    _ai_num(tokens, i + 1, pack, phrase, f"condition {cid}")
+
+
+def validate_ai_packs(settings, team_ids, entity_ids, assets):
+    """settings/ai_packs.yaml (AP1): the brains - a pack is a priority-
+    ordered list of behavior PHRASES plus event reactions, in the strict
+    dialect (flow lists of single-quoted strings - the plan's 'conditions
+    are phrases' made literal). The vocabulary is CLOSED; every team,
+    cue, entity reference and number is validated, errors naming the
+    pack and the phrase."""
+    fname = "ai_packs.yaml"
+    packs = settings["ai_packs"]
+    if not isinstance(packs, Node):
+        fail(fname, "the file must be a group of named packs")
+    for pid, pk in packs.items():
+        if not isinstance(pk, Node):
+            fail(f"{fname}: {pid}", "must be a pack (name, behaviors, events), not a bare value")
+        if not isinstance(pk.get("name"), str) or not pk["name"]:
+            fail(f"{fname}: {pid}", "name must be a single-quoted display name")
+        behaviors = pk.get("behaviors")
+        if not isinstance(behaviors, list) or not behaviors:
+            fail(f"{fname}: {pid}",
+                 "behaviors must be a list of phrases - ['follow players distance 2'] "
+                 "(list order IS the priority)")
+        for phrase in behaviors:
+            if not isinstance(phrase, str) or not phrase.strip():
+                fail(f"{fname}: {pid}", "each behavior must be a single-quoted phrase")
+            t = phrase.split()
+            if t[0] not in AI_BEHAVIORS:
+                fail(f"{fname}: {pid}: '{phrase}'",
+                     f"'{t[0]}' is not a behavior - {', '.join(AI_BEHAVIORS)}")
+            teams, i = [], 1
+            while i < len(t):
+                w = t[i]
+                if w == "when":
+                    _ai_cond(t, i + 1, pid, phrase)
+                    i = len(t)
+                    break
+                if w in ("distance", "radius", "pause", "amount"):
+                    _, i = _ai_num(t, i + 1, pid, phrase, w)
+                    continue
+                teams.append(w)
+                i += 1
+            for ref in teams:
+                if ref not in team_ids:
+                    fail(f"{fname}: {pid}: '{phrase}'",
+                         f"team '{ref}' is not declared in teams.yaml")
+            if t[0] in AI_TEAM_BEHAVIORS and not teams:
+                fail(f"{fname}: {pid}: '{phrase}'",
+                     f"{t[0]} needs a team - {t[0]} <team>")
+        events = pk.get("events")
+        if events is not None and not isinstance(events, Node):
+            fail(f"{fname}: {pid}", "events must be a group - on_death / on_touch / on_spawn")
+        if isinstance(events, Node):
+            for ev, effects in events.items():
+                if ev not in AI_EVENTS:
+                    fail(f"{fname}: {pid}",
+                         f"events: '{ev}' is not one - {', '.join(AI_EVENTS)}")
+                if not isinstance(effects, list):
+                    fail(f"{fname}: {pid}",
+                         f"events.{ev} must be a list of effect phrases - ['drop gold 15']")
+                for phrase in effects:
+                    if not isinstance(phrase, str):
+                        fail(f"{fname}: {pid}",
+                             f"events.{ev} entries must be single-quoted phrases")
+                    t = phrase.split()
+                    if t[0] == "drop" and len(t) > 2 and t[1] == "gold":
+                        _ai_num(t, 2, pid, phrase, "gold")
+                    elif t[0] == "play_cue" and len(t) == 2:
+                        cue = t[1]
+                        if cue not in assets["audio"]:
+                            fail(f"{fname}: {pid}: events.{ev}: '{phrase}'",
+                                 f"cue '{cue}' is not in the audio manifest - declare it "
+                                 f"under audio: in settings/audio.yaml")
+                    elif t[0] == "spawn" and len(t) == 2:
+                        if t[1] not in entity_ids:
+                            fail(f"{fname}: {pid}: events.{ev}: '{phrase}'",
+                                 f"spawn '{t[1]}' - no such entity in entities.yaml")
+                    else:
+                        fail(f"{fname}: {pid}: events.{ev}: '{phrase}'",
+                             "effects are drop gold N / play_cue <cue> / spawn <id>")
 
 
 def validate_sprites(settings, assets):
@@ -546,6 +719,11 @@ def main(argv):
         validate_levels(settings)
     if "sprites" in settings:
         validate_sprites(settings, assets)
+    team_ids = validate_teams(settings) if "teams" in settings else set()
+    if "ai_packs" in settings:
+        entity_ids = set(settings.get("entities", Node()).keys()) \
+            if isinstance(settings.get("entities"), Node) else set()
+        validate_ai_packs(settings, team_ids, entity_ids, assets)
 
     # 4. engine sources (tokens resolve in css; js is engine-neutral).
     #    The world layer (scene, render) rides only with format: 2 -

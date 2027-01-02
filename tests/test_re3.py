@@ -143,6 +143,8 @@ class TestSpritesValidated:
         for rel in ("settings/sprites.yaml", "settings/graphics.yaml"):
             shutil.copy(STARTER_PF / rel, root / rel)
         for f in ("knight_idle_1.png", "knight_walk_1.png", "knight_walk_2.png",
+                  "slime_idle_1.png", "slime_idle_2.png",
+                  "slime_walk_1.png", "slime_walk_2.png",
                   "tile_grass.png", "tile_stone.png", "flag.png"):
             shutil.copy(STARTER_PF / "assets_src" / "sprites" / f,
                         root / "assets_src" / "sprites" / f)

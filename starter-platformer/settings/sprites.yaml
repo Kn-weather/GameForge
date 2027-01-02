@@ -16,5 +16,13 @@ families:
     walk:
       fps: 8
       frames: 2
+  slime:
+    name: 'Slime'
+    idle:
+      fps: 4
+      frames: 2
+    walk:
+      fps: 6
+      frames: 2
 models:
 statics:

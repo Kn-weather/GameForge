@@ -1,16 +1,43 @@
 # The placed things (the world layer's entity sheet - engine/FORMAT.md).
 # The build validates every entity: x/y bare numbers, sprite a key
 # declared in graphics.yaml. IDs are permanent. The knight's x/y is the
-# fallback spawn; a level's 'P' letter (levels.yaml) overrides it. The
-# knight's clips (idle, walk) live in sprites.yaml - the sprite below is
-# the family's idle frame, and the game's Anim plays over the family.
+# fallback spawn; a level's 'P' letter (levels.yaml) overrides it.
+# A row with an `ai:` field is a CREATURE - the game spawns it and the
+# engine thinks for it (engine/js/ai.js): a new creature is a row here,
+# zero code. team/health/damage/speed are its stats (teams.yaml,
+# ai_packs.yaml).
 knight:
   name: 'Jack'
   sprite: 'knight_idle_1'
   x: 64
   y: 544
+  size: 64
+  health: 100
+  team: 'players'
 flag:
   name: 'The Flag'
   sprite: 'flag'
   x: 1792
   y: 576
+pet_slime:
+  name: 'Loyal Slime'
+  sprite: 'slime_idle_1'
+  ai: 'pet_follow'
+  team: 'allies'
+  x: 224
+  y: 576
+  size: 32
+  health: 60
+  damage: 0
+  speed: 180
+wild_slime:
+  name: 'Wild Slime'
+  sprite: 'slime_idle_1'
+  ai: 'wolf_hunter'
+  team: 'enemies'
+  x: 1180
+  y: 576
+  size: 32
+  health: 30
+  damage: 8
+  speed: 140

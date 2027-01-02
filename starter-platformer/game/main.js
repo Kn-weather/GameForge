@@ -70,6 +70,34 @@ Scene.add(flag);
 Scene.add(knight);
 S.knight = knight; S.level = level; S.flag = flag;   // the debug/test surface
 
+/* the player is a body the game drives: team + health from the sheet
+   (the wolf_hunter pack hunts 'players'; the game owns player death) */
+knight.team = K.team || 'players';
+knight.health = knight.max = K.health || 100;
+
+/* the creatures: every entities.yaml row with an ai: field. This loop
+   is the whole creature system - a NEW row (made in GameForge's editor:
+   entity + pack + team + sprite) appears and thinks, zero code. */
+AI.init();
+for (const id of Object.keys(DATA.entities)) {
+  const d = DATA.entities[id];
+  if (!d.ai) continue;
+  const size = d.size || 32;
+  const e = new Ent(d.x, d.y, size, size);
+  AI.drive(e, level, d);
+  Scene.add(e);
+  S[id] = e;                                         // the debug/test surface
+}
+
+/* the brains' drops become the game's gold (presentation is a game
+   concern - the brain only declares the drop) */
+AI.onDrop = g => { S.gold = (S.gold || 0) + g; showGold(); };
+function showGold() {
+  const el = document.getElementById('gold');
+  el.hidden = false;
+  document.getElementById('gold-n').textContent = S.gold || 0;
+}
+
 /* the camera follows the knight, clamped to the level - every world
    draw offsets by it; the DOM HUD stays put */
 Camera.follow(knight, { bounds: level });
@@ -115,6 +143,7 @@ Loop.start(dt => {
   Collide.moveAndCollide(knight, level, dt);
 
   if (knight.y > level.h + PIT_MARGIN) respawn();      // fell off the world
+  if (knight.health <= 0) { knight.health = knight.max; respawn(); }   // slain
   if (Collide.aabb(knight, flag)) win();               // reached the flag
 
   knight.play(dir ? 'walk' : 'idle');

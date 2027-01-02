@@ -39,3 +39,7 @@
 #t-right::after{content:'';display:block;margin:0 auto;width:0;height:0;
   border:solid transparent;border-width:11px 16px;border-left-color:var(--accent);}
 #touch button:active::after{border-right-color:#14100a;border-left-color:#14100a;}
+
+/* the gold counter (the brains' drops, presented) */
+#hud-right{display:flex;align-items:baseline;gap:16px;}
+.gold{color:var(--accent);font-weight:bold;font-size:16px;}

@@ -1,0 +1,18 @@
+# The brains (the world layer - engine/FORMAT.md): a pack is a priority-
+# ordered list of behavior PHRASES plus event reactions. List order IS
+# the priority - the first phrase whose condition passes steers the
+# creature until it finishes or a row above starts passing (an
+# interrupt - flee at low health - is just a row above). The vocabulary
+# is CLOSED (engine/js/ai.js): move_toward, follow, flee, attack,
+# wander, guard, eat, heal; conditions health_below N, health_above N,
+# hunger_above N, target_within N, every Ns; events on_death, on_touch,
+# on_spawn with effects drop gold N, play_cue <cue>, spawn <id>. The
+# build validates every phrase. IDs are permanent.
+pet_follow:
+  name: 'Loyal Pet'
+  behaviors: ['flee enemies when health_below 30', 'follow players distance 2']
+wolf_hunter:
+  name: 'Wolf Hunter'
+  behaviors: ['attack players allies when target_within 20', 'wander radius 5 pause 2']
+  events:
+    on_death: ['drop gold 15']
