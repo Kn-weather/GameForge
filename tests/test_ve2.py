@@ -39,7 +39,8 @@ def pf_copy(tmp_path):
 
 
 def open_level_tab(win, app):
-    win.tabs.setCurrentIndex(win.tabs.count() - 1)
+    names = [win.tabs.tabText(i) for i in range(win.tabs.count())]
+    win.tabs.setCurrentIndex(names.index("Level"))
     app.processEvents()
 
 

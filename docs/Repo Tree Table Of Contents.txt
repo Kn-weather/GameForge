@@ -1,5 +1,5 @@
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-GAMEFORGE · 0.10.5 · REPO TREE TABLE OF CONTENTS
+GAMEFORGE · 0.10.6 · REPO TREE TABLE OF CONTENTS
 GameForge is the owner's no-code desktop editor (PySide6 + ruamel.yaml) for the
 YAML data + the asset manifests of CRITICAL ELEMENTS: ROGUE TYRANTS — and for any
 folder of block-style YAML data. This is its repository table of contents: every
@@ -18,7 +18,7 @@ in the repo so the packaged .exe is always one clone away. Transient caches
 ══════════════════════════════════════════════════════════════════════════════════════════════════
 PATH                                                                WHAT LIVES HERE
 AI_CODER.md                                                         the guide for AI coding assistants working via GameForge
-CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.10.5)
+CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.10.6)
 DELETE.txt                                                          the strays this delivery retires - this one: nothing (the sheet
                                                                     ships so the extract-and-commit step reads the same every time)
 GameForge.exe                                                       the packaged Windows executable (PyInstaller onefile) — the root
@@ -41,7 +41,7 @@ requirements.txt                                                    the tested d
 pytest.ini                                                          the test suite's config, at the repo root so `python -m pytest`
                                                                     finds testpaths and -x — returned to the root at 0.9.4 (the
                                                                     reorganization had moved it into build/, where pytest never looks)
-version.txt                                                         the current version stamp (v0.10.5)
+version.txt                                                         the current version stamp (v0.10.6)
 .github/workflows/                                                  the repo's CI/CD (GFW7, 0.9.16)
 .github/workflows/deploy-web.yml                                    the GameForge Web deployment — GitHub's
                                                                     branch deployment only offers root or
@@ -56,6 +56,13 @@ build/gameforge.py                                                  the entry po
                                                                     editor — and the import surface every test and tool sees (`import
                                                                     gameforge`); since the 0.9.3 split it re-exports the public API and
                                                                     holds only main()
+build/gameforge_anim.py                                             the Animation tab (VE3, 0.10.6) - clips authored on sprites.yaml:
+                                                                    the family/clip pickers (the preferred clip autoplays, the Assets
+                                                                    previewer's own rule), the fps preview with its scrub slider, the
+                                                                    first/frames/fps spinners (one change = one undoable write; first
+                                                                    written only away from its default), New clip... (the id rules), a
+                                                                    confirmed Delete clip, the missing-frame red flag naming the key,
+                                                                    and the one-sheet guardrail: only sprites.yaml is ever written
 build/gameforge_assets.py                                           the Assets page (0.9): the byte-checking helpers (PNG/IHDR, OGG/WAV,
                                                                     the family classification, the manifest row shape) and AssetsMixin —
                                                                     the tree, the per-key panel, Replace file… and Add new key…;
@@ -278,6 +285,8 @@ docs/Patch Notes/v0.10.3_PATCH_NOTES.md                             the 0.10.3 A
 docs/Patch Notes/v0.10.4_PATCH_NOTES.md                             the 0.10.4 VE1 release notes - the Level tab, the drag loop,
 docs/Patch Notes/v0.10.5_PATCH_NOTES.md                             the 0.10.5 VE2 release notes - tile painting, placement,
                                                                     New level..., the single-undo stroke
+docs/Patch Notes/v0.10.6_PATCH_NOTES.md                             the 0.10.6 VE3 release notes - the Animation tab, the scrub preview,
+                                                                    New clip..., the done-when played in the built game
                                                                     the guardrails
                                                                     test, the creatures in the starter
                                                                     catalog born validated, the knight walks
@@ -408,6 +417,15 @@ tests/test_ve2.py                                                   the VE2 suit
                                                                     P honesty, ragged-row repair), the done-when loop (paint ->
                                                                     build -> the game's DATA), placement clicks, New level..., and
                                                                     the only-two-sheets guardrail
+tests/test_ve3.py                                                   the VE3 suite (0.10.6) - the tab reflects the catalog (the preferred
+                                                                    clip autoplays), the preview tick is the Assets page's own expression
+                                                                    (and notes the cap), an edit is one undoable write, first writes only
+                                                                    away from its default, frames edits recompute keys and the build names
+                                                                    the missing one, New clip... lands in the dialect shape (rejected ids
+                                                                    touch nothing), a clip with art builds and rides the game's DATA,
+                                                                    delete is confirmed and undoable, the one-sheet guardrail, and the
+                                                                    browser-gated done-when (the authored clip plays in the built game,
+                                                                    both engines)
 tools/                                                              the maintainer tooling (GFW1, 0.9.12)
 tools/export_questionnaire.py                                       writes shared/new_game_questions.json from the
                                                                     Python bank — the bank is the authority, the
@@ -490,6 +508,9 @@ version/v0.10.3/gameforge-ve1-0.10.3-preupdate.zip                  the zip that
 version/v0.10.4/                                                    the pre-update backup of the 0.10.5 VE2 delivery (the 0.10.4
                                                                     copies of exactly the files it replaces - the rollback point)
 version/v0.10.4/gameforge-ve2-0.10.4-preupdate.zip                  the zip that holds those 0.10.4 copies
+version/v0.10.5/                                                    the pre-update backup of the 0.10.6 VE3 delivery (the 0.10.5
+                                                                    copies of exactly the files it replaces - the rollback point)
+version/v0.10.5/gameforge-ve3-0.10.5-preupdate.zip                  the zip that holds those 0.10.5 copies
 web/                                                                the GameForge Web static site (GFW2+GFW4,
                                                                     0.9.14): no framework, no build step, no
                                                                     backend — the New Game interview + the
@@ -540,6 +561,6 @@ web/assets/base-project.manifest.json                               the package'
                                                                     the save-key template, build date, SHA-256,
                                                                     file count
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-202 paths mapped (167 files, 35 folders) — hand-maintained: update this map in the
-same commit that changes the tree · GameForge 0.10.5 · 2027-01-02
+207 paths mapped (171 files, 36 folders) — hand-maintained: update this map in the
+same commit that changes the tree · GameForge 0.10.6 · 2027-01-02
 ══════════════════════════════════════════════════════════════════════════════════════════════════

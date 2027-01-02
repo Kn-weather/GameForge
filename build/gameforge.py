@@ -299,6 +299,36 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      game's DATA carries the painted world. The owner's half - a whole
      new level built entirely in GameForge, zero hand-edits, played -
      is the manual pass. Editor-only: no engine or starter change.
+0.10.6 (VE3, plan v4): the Animation tab - clips authored on
+     sprites.yaml, with a preview that plays what the game will. One
+     catalog, three consumers (anim.js's own words): the Assets page
+     previews a clip, the Animation tab authors it, the runtime plays
+     it - the same family/clip shape everywhere, the frame keys
+     computed the one way (frame_keys, the Assets page's own helper).
+     The tab (build/gameforge_anim.py, beside the Level tab): a
+     family/clip picker (the preferred clip - idle, else walk, else
+     attack, else the first - autoplays, the Assets previewer's own
+     rule), a preview playing the clip at its declared fps under the
+     Assets page's own 20 ms cap with a scrub slider that pauses and
+     steps frame by frame, first/frames/fps spinners where ONE change
+     is ONE undoable write (bare whole numbers by construction; first
+     written only away from its default - the dialect omits first: 1),
+     New clip... (a fresh fps-4/frames-1 block in the strict dialect,
+     id rules enforced: snake_case, unique, never an existing block
+     key - a clip named 'name' would overwrite the family's
+     display-name scalar), and a confirmed Delete clip (Ctrl+Z
+     restores). A refill keeps the user's selection - a write must
+     never bounce the pickers back to the preferred clip (the edit
+     would land on the wrong one; the suite caught it). A clip whose
+     computed keys are missing from the graphics manifest flags red,
+     naming the key - the RE3 rule restated: authoring may outpace
+     art, the build is the gate. Only sprites.yaml is ever written.
+     Done-when: an animation authored in the tab plays in the game
+     after Build (browser-gated, both engines); the Assets-page
+     previewer and the runtime play the same clip identically (shared
+     keys, shared cap). Editor-only: no engine, starter or build
+     change (the web package is byte-identical but for the manifest's
+     version step).
 """
 
 import sys

@@ -43,7 +43,8 @@ def pf_copy(tmp_path):
 
 
 def open_level_tab(win, app):
-    win.tabs.setCurrentIndex(win.tabs.count() - 1)
+    names = [win.tabs.tabText(i) for i in range(win.tabs.count())]
+    win.tabs.setCurrentIndex(names.index("Level"))
     app.processEvents()
 
 
@@ -94,7 +95,8 @@ class TestTheLevelTab:
         root = pf_copy(tmp_path)
         win.load(root / "settings"); app.processEvents()
         assert win.level_ok
-        assert win.tabs.tabText(win.tabs.count() - 1) == "Level"
+        assert win.tabs.tabText(win.tabs.count() - 2) == "Level"      # VE3: the
+        assert win.tabs.tabText(win.tabs.count() - 1) == "Animation"  # catalog's tab is last
         open_level_tab(win, app)
         assert win.level_view.isVisible() and not win.search.isVisible()
         assert not win.level_view.pick.isVisible()           # one level: no picker

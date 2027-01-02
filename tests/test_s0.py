@@ -99,7 +99,8 @@ class TestLoading:
         _, s = make_assets_game(tmp_path)
         win.load(s)
         app.processEvents()
-        assert win.assets_ok and win.tabs.count() == 4 and win.tabs.tabText(3) == "Assets"
+        assert win.assets_ok and win.tabs.count() == 5 and win.tabs.tabText(3) == "Assets" \
+            and win.tabs.tabText(4) == "Animation"   # VE3: the catalog's families earn the tab
 
     def test_wrong_shape_trio_disables_assets(self, win, app, tmp_path):   # C-12 -> r_C1
         shape = fresh(tmp_path, "shapegame/settings",
