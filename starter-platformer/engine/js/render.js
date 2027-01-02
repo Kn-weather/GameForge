@@ -18,7 +18,7 @@
 
 const Render = {
   VW: 1280, VH: 720,               // the virtual stage (16:9, like #frame)
-  _cv: null, _ctx: null, _scale: 1, _imgs: {},
+  _cv: null, _ctx: null, _scale: 1, _imgs: {}, _cam: null,
 
   init(canvas) {
     if (!canvas || typeof canvas.getContext !== 'function')
@@ -37,6 +37,19 @@ const Render = {
     return this;
   },
 
+  /* the camera (RE2): every world draw is offset by it; the DOM HUD is
+     not. setCamera(null) draws in raw stage coordinates again. */
+  setCamera(cam) { this._cam = cam; return this; },
+  view() {                                          // the visible world window
+    if (!this._cam) return { x: 0, y: 0, w: this.VW, h: this.VH };
+    return { x: this._cam.x + (this._cam.sx || 0), y: this._cam.y + (this._cam.sy || 0),
+             w: this.VW, h: this.VH };
+  },
+  _world(x, y) {                                    // stage -> world-offset translation
+    if (!this._cam) return [x, y];
+    return [x - (this._cam.x + (this._cam.sx || 0)), y - (this._cam.y + (this._cam.sy || 0))];
+  },
+
   /* clear the whole virtual stage - to a color when given, to
      transparent otherwise (the #frame background shows through) */
   cls(color) {
@@ -48,6 +61,7 @@ const Render = {
 
   rect(x, y, w, h, color) {
     const c = this._ctx;
+    [x, y] = this._world(x, y);
     c.setTransform(this._scale, 0, 0, this._scale, 0, 0);
     c.fillStyle = color;
     c.fillRect(x, y, w, h);
@@ -76,6 +90,7 @@ const Render = {
     if (!im.complete || !im.naturalWidth) return false;
     const o = opts || {};
     const w = o.w || im.naturalWidth, h = o.h || im.naturalHeight;
+    [x, y] = this._world(x, y);
     const c = this._ctx;
     c.setTransform(this._scale, 0, 0, this._scale, 0, 0);
     if (o.alpha != null) c.globalAlpha = o.alpha;

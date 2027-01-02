@@ -1,9 +1,13 @@
 # The balance - every number the game tunes. The engine resolves
 # {{balance.*}} at build; code reads DATA.balance at runtime.
+# (0.10.1: the floor moved into the tilemap - levels.yaml's rows own
+# the ground now - and jump/gravity arrive with RE2.)
 knight:
   speed: 260
   size: 64
-floor:
-  y: 640
+  jump: 660
+  gravity: 1500
+flag:
+  size: 32
 autosave:
   seconds: 10

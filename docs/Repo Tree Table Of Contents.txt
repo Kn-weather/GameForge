@@ -1,5 +1,5 @@
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-GAMEFORGE · 0.10.0 · REPO TREE TABLE OF CONTENTS
+GAMEFORGE · 0.10.1 · REPO TREE TABLE OF CONTENTS
 GameForge is the owner's no-code desktop editor (PySide6 + ruamel.yaml) for the
 YAML data + the asset manifests of CRITICAL ELEMENTS: ROGUE TYRANTS — and for any
 folder of block-style YAML data. This is its repository table of contents: every
@@ -18,15 +18,16 @@ in the repo so the packaged .exe is always one clone away. Transient caches
 ══════════════════════════════════════════════════════════════════════════════════════════════════
 PATH                                                                WHAT LIVES HERE
 AI_CODER.md                                                         the guide for AI coding assistants working via GameForge
-CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.10.0)
-DELETE.txt                                                          the strays this delivery retires (the tracked
-                                                                    build/__pycache__/*.pyc caches that rode the owner's exe
-                                                                    rebuild push) - read it, delete what it lists, commit
+CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.10.1)
+DELETE.txt                                                          the strays this delivery retires (the retired knight-art
+                                                                    generator + the committed starter-platformer/index.html build
+                                                                    output) - read it, delete what it lists, commit
 GameForge.exe                                                       the packaged Windows executable (PyInstaller onefile) — the root
                                                                     copy of dist\GameForge.exe, refreshed by build_exe.bat
-.gitignore                                                          the caches and runtime state that never ship —
-                                                                    stops GitHub Desktop's commit-everything sweep from
-                                                                    re-committing __pycache__ (0.9.10)
+.gitignore                                                          the caches, runtime state and generated builds that never
+                                                                    ship - stops GitHub Desktop's commit-everything sweep from
+                                                                    re-committing __pycache__ (0.9.10) and the platformer's
+                                                                    generated index.html (0.10.1)
 How_to_Hand_Your_Game_to_an_AI.md                                   the AI handoff guide — the one-click flow (0.9.8), the manual
                                                                     prompt, and where GameForge re-enters
 MANIFEST.txt                                                        the 0.9.7 delivery manifest (the G2 zip's file list and test
@@ -41,7 +42,7 @@ requirements.txt                                                    the tested d
 pytest.ini                                                          the test suite's config, at the repo root so `python -m pytest`
                                                                     finds testpaths and -x — returned to the root at 0.9.4 (the
                                                                     reorganization had moved it into build/, where pytest never looks)
-version.txt                                                         the current version stamp (v0.10.0)
+version.txt                                                         the current version stamp (v0.10.1)
 .github/workflows/                                                  the repo's CI/CD (GFW7, 0.9.16)
 .github/workflows/deploy-web.yml                                    the GameForge Web deployment — GitHub's
                                                                     branch deployment only offers root or
@@ -145,6 +146,19 @@ engine/js/render.js                                                 the world la
                                                                     the fixed 16:9 virtual stage (1280x720) onto the game's canvas
                                                                     DPR-safe; cls / rect / drawSprite from ASSETS (flip = facing).
                                                                     Rides only with format: 2
+engine/js/input.js                                                  the world layer's polled input (RE2, 0.10.1) - actions bound to
+                                                                    keys (Input.left, Input.pressed('jump')), Input.set for touch
+                                                                    buttons, the pointer in stage coords; press edges recorded BY
+                                                                    THE EVENT so a sub-frame tap still counts. Format: 2 only
+engine/js/camera.js                                                 the world layer's camera (RE2, 0.10.1) - follow + deadzone +
+                                                                    bounds clamp + shake; Render.setCamera offsets world draws,
+                                                                    never the DOM HUD. Format: 2 only
+engine/js/collide.js                                                the world layer's collision (RE2, 0.10.1) - aabb + the
+                                                                    axis-separated moveAndCollide vs the tilemap: onGround, wall
+                                                                    stops, hit flags. Format: 2 only
+engine/js/tiles.js                                                  the world layer's tilemaps (RE2, 0.10.1) - Tiles.load builds the
+                                                                    runtime level from levels.yaml + tiles.yaml: grid, P spawn,
+                                                                    solid lookups, camera-aware draw. Format: 2 only
 engine/css/base.css                                                 the 16:9 stage/frame letterbox + theme variables -
                                                                     every color and font rides {{theme.*}} tokens (the
                                                                     engine half of [SEC-02.1])
@@ -179,21 +193,32 @@ starter-platformer/engine/                                          the engine c
                                                                     repo's engine/ (the create_project shape: builder moved to the
                                                                     root, the wizard's README.md in place; a suite check fails on
                                                                     drift, the no-drift pattern)
-starter-platformer/game/index.html                                  the canvas the game draws on + the DOM HUD over it - the
-                                                                    hybrid architecture
-starter-platformer/game/main.js                                     the starter platformer: Render.init, Ent/Scene, raw keydown
-                                                                    walk, Save - the patterns every world-layer game keeps
+starter-platformer/game/index.html                                  the canvas + the DOM HUD, the win banner and the touch buttons
+                                                                    (shown on hover-none devices) - the hybrid architecture
+starter-platformer/game/main.js                                     the starter platformer: Input.init, Tiles.load, gravity +
+                                                                    moveAndCollide, pit respawn, the flag win - the patterns every
+                                                                    world-layer game keeps
 starter-platformer/game/style.css                                   the platformer starter's look
 starter-platformer/settings/theme.yaml                              the theme keys + the world layer's own (sky, floor)
 starter-platformer/settings/balance.yaml                            walk speed, knight size, floor y, autosave
 starter-platformer/settings/entities.yaml                           the placed things (knight) - build-validated: x/y bare numbers,
                                                                     sprite a declared graphics key (engine/FORMAT.md)
-starter-platformer/settings/graphics.yaml                           the knight sprite manifest row (the Assets page swaps it)
-starter-platformer/assets_src/                                      the art sources folder (the wizard's README)
+starter-platformer/settings/graphics.yaml                           the art manifest - knight, grass, stone, flag (the Assets page
+                                                                    swaps any of them in place)
+starter-platformer/settings/levels.yaml                             the world - named levels as map-letter rows ('G' grass, 'S'
+                                                                    stone, '.' empty, 'P' the spawn); the build validates every
+                                                                    letter, naming level, row and column
+starter-platformer/settings/tiles.yaml                              the tile vocabulary - sprite (a graphics key), solid, the map
+                                                                    letter each tile claims; '.' and 'P' are reserved
 starter-platformer/assets_src/sprites/knight.png                    the placeholder knight - deterministic pixel art, regenerated
-                                                                    by tools/make_knight_png.py (the committed bytes are
+                                                                    by tools/make_platformer_art.py (the committed bytes are
                                                                     suite-checked against a fresh run)
-docs/Repo Tree Table Of Contents.txt                                this map — every path in the repo, hand-maintained
+starter-platformer/assets_src/sprites/tile_grass.png                the grass tile - generated with the knight (same generator,
+                                                                    same suite check)
+starter-platformer/assets_src/sprites/tile_stone.png                the stone tile - generated with the knight (same generator,
+                                                                    same suite check)
+starter-platformer/assets_src/sprites/flag.png                      the goal flag - generated with the knight (same generator,
+                                                                    same suite check)
 docs/Update Plans.odt                                               the plan this work follows (plan v4: the roadmap to 1.0 —
                                                                     the RE/VE/AP/AH/R series; plan v3 closed at 0.9.16 and the
                                                                     GFW web series with it, both archived in docs/old plans/)
@@ -219,6 +244,8 @@ docs/Patch Notes/v0.9.15_PATCH_NOTES.md                             the 0.9.15 G
 docs/Patch Notes/v0.9.16_PATCH_NOTES.md                             the 0.9.16 GFW7 deployment release notes
 docs/Patch Notes/v0.9.17_PATCH_NOTES.md                             the 0.9.17 GFW5+GFW6 close-out release notes — the owner's
 docs/Patch Notes/v0.10.0_PATCH_NOTES.md                             the 0.10.0 RE1 release notes - the scene core, entities.yaml,
+docs/Patch Notes/v0.10.1_PATCH_NOTES.md                             the 0.10.1 RE2 release notes - input, camera, collision,
+                                                                    tilemaps; the platformer plays
                                                                     the starter-platformer, the byte-identity guarantee
                                                                     Windows checklist and browser passes, the site flip to verified
 docs/sample/                                                        a sample YAML folder to try the editor standalone (moved under docs/
@@ -308,15 +335,21 @@ tests/test_gfw5.py                                                  the GFW5 clo
                                                                     version rows labeled), the download pinned to the verified
                                                                     release tag (never releases/latest), and the README's record
                                                                     of both completed passes
-tests/test_re1.py                                                   the RE1 suite (0.10.0) - the v1 byte-identity (both ways), the
-                                                                    format marker, entities validation, the starter-platformer's
-                                                                    no-drift mirror + determinism + editor reopen, the knight-art
-                                                                    regeneration, and the per-engine browser walk (walk, flip,
-                                                                    pixel, save round-trip, zero page errors)
+tests/test_re1.py                                                   the RE1 suite (0.10.0; generalized 0.10.1) - the v1
+                                                                    byte-identity (the module set derived from the builder itself,
+                                                                    so the check grows with the engine), the format marker,
+                                                                    entities validation, the starter-platformer's no-drift mirror +
+                                                                    determinism + editor reopen, the placeholder-art regeneration
+                                                                    (all four PNGs), and the per-engine walk/flip/pixel/save check
 tests/test_rt_realdata.py                                           the optional real-data gate — runs against a copy of the Rogue
                                                                     Tyrants settings when GF_RT_SETTINGS points at one; skips with a
                                                                     reason otherwise; 0.9.11: the expected tree gains
                                                                     the Layout tab
+tests/test_re2.py                                                   the RE2 suite (0.10.1) - tiles + levels validation (the
+                                                                    unknown letter naming level, row and column), the node-gated
+                                                                    math core (aabb, moveAndCollide, Tiles.load, Camera), and the
+                                                                    per-engine playable journey: run, jump, land, wall, pit
+                                                                    respawn, the flag win - zero page errors
 tools/                                                              the maintainer tooling (GFW1, 0.9.12)
 tools/export_questionnaire.py                                       writes shared/new_game_questions.json from the
                                                                     Python bank — the bank is the authority, the
@@ -330,9 +363,10 @@ tools/make_web_base.py                                               builds the 
                                                                     change AND every version bump (the
                                                                     manifest carries the version; the suite
                                                                     enforces it)
-tools/make_knight_png.py                                            generates the starter-platformer's placeholder knight (RE1) -
-                                                                    deterministic pixel art, standard library only; the suite
-                                                                    checks the committed PNG equals a fresh run
+tools/make_platformer_art.py                                        generates the starter-platformer's placeholder art (RE1+RE2) -
+                                                                    knight, grass, stone and flag as deterministic pixel art,
+                                                                    standard library only; the suite checks every committed PNG
+                                                                    against a fresh run (retired: make_knight_png.py - DELETE.txt)
 tools/export_web_assets.py                                           generates the web site's inlined data files
                                                                     (GFW2+GFW4, 0.9.14): questions.js (the
                                                                     bank), texts.js (the builders' static
@@ -382,6 +416,9 @@ version/v0.9.16/gameforge-gfw56-0.9.16-preupdate.zip                the zip that
 version/v0.9.17/                                                    the pre-update backup of the 0.10.0 RE1 delivery (the 0.9.17
                                                                     copies of exactly the files it replaces - the rollback point)
 version/v0.9.17/gameforge-re1-0.9.17-preupdate.zip                  the zip that holds those 0.9.17 copies
+version/v0.10.0/                                                    the pre-update backup of the 0.10.1 RE2 delivery (the 0.10.0
+                                                                    copies of exactly the files it replaces - the rollback point)
+version/v0.10.0/gameforge-re2-0.10.0-preupdate.zip                  the zip that holds those 0.10.0 copies
 web/                                                                the GameForge Web static site (GFW2+GFW4,
                                                                     0.9.14): no framework, no build step, no
                                                                     backend — the New Game interview + the
@@ -432,6 +469,6 @@ web/assets/base-project.manifest.json                               the package'
                                                                     the save-key template, build date, SHA-256,
                                                                     file count
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-162 paths mapped (132 files, 30 folders) — hand-maintained: update this map in the
-same commit that changes the tree · GameForge 0.10.0 · 2027-01-02
+176 paths mapped (145 files, 31 folders) — hand-maintained: update this map in the
+same commit that changes the tree · GameForge 0.10.1 · 2027-01-02
 ══════════════════════════════════════════════════════════════════════════════════════════════════

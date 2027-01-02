@@ -3,5 +3,19 @@
 <canvas id="world" aria-label="The game world"></canvas>
 <header id="hud">
   <h1 class="font-display">Starter Platformer</h1>
-  <div id="hint" class="dim">walk with the arrow keys (or A / D)</div>
+  <div id="hint" class="dim">arrows or A/D to run &middot; Up, W or Space to jump</div>
 </header>
+<div id="banner" hidden>
+  <div class="card">
+    <h2 class="font-display"><img data-gi="flag" class="gi" alt="" width="22" height="22"> You made it!</h2>
+    <p class="dim">Jack reached the flag.</p>
+    <button id="again" class="btn">Run it again</button>
+  </div>
+</div>
+<div id="touch" aria-label="Touch controls">
+  <div class="cluster">
+    <button id="t-left"  aria-label="Run left"></button>
+    <button id="t-right" aria-label="Run right"></button>
+  </div>
+  <button id="t-jump" aria-label="Jump">JUMP</button>
+</div>

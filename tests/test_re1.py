@@ -18,6 +18,7 @@ knight walks with the arrow keys, flips to face its walk, the save
 round-trips through a reload, and the knight's pixels really land on the
 canvas (the palette color is sampled at the knight's center)."""
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -35,6 +36,35 @@ from gameforge_core import APP_VERSION              # noqa: E402
 ENGINE = REPO / "engine"
 STARTER_PF = REPO / "starter-platformer"
 PY = sys.executable
+
+
+def _engine_builder():
+    """The engine's builder as a module (its ENGINE_JS_V2 list is the
+    world layer's file set - the tests follow it as it grows). Loaded
+    with bytecode writing OFF: an import must never leave a
+    __pycache__ inside engine/ (it would ride the web package)."""
+    import importlib.util
+    was = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location("engine_builder", ENGINE / "build.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+    finally:
+        sys.dont_write_bytecode = was
+
+
+def _v2_markers(builder):
+    """Each world-layer module's top-level declaration - the string that
+    must NEVER appear in a v1 build."""
+    markers = {}
+    for mod in builder.ENGINE_JS_V2:
+        text = (ENGINE / "js" / mod).read_text(encoding="utf-8")
+        m = re.search(r"^(?:const|class|function)\s+([A-Za-z_$][\w$]*)", text, re.M)
+        assert m, f"{mod}: no top-level declaration found"
+        markers[mod] = m.group(1)
+    return markers
 
 META = {"date": "2027-01-02", "gf": APP_VERSION}
 
@@ -63,10 +93,11 @@ class TestV1IsByteIdentical:
         with_mods = (root / "index.html").read_bytes()
 
         page = with_mods.decode("utf-8")
-        assert "class Ent" not in page, "scene.js must not enter a v1 build"
-        assert "const Render" not in page, "render.js must not enter a v1 build"
+        builder = _engine_builder()
+        for mod, marker in _v2_markers(builder).items():
+            assert marker not in page, f"{mod} ({marker}) must not enter a v1 build"
 
-        for mod in ("scene.js", "render.js"):
+        for mod in builder.ENGINE_JS_V2:
             (root / "engine" / "js" / mod).unlink()
         r = run_build(root)
         assert r.returncode == 0, r.stderr
@@ -193,21 +224,22 @@ class TestStarterPlatformer:
         assert (STARTER_PF / "assets_src" / "README.md").read_text(encoding="utf-8") \
             == ng.ASSETS_README, "assets_src/README.md must be the wizard's text"
 
-    def test_knight_art_regenerates_byte_for_byte(self, tmp_path):
-        """The placeholder knight is generated, never hand-edited: a fresh
-        run must reproduce the committed bytes."""
-        out = tmp_path / "knight.png"
-        script = (REPO / "tools" / "make_knight_png.py").read_text(encoding="utf-8")
-        ns = {"__file__": str(REPO / "tools" / "make_knight_png.py"), "__name__": "not_main"}
+    def test_placeholder_art_regenerates_byte_for_byte(self, tmp_path):
+        """The placeholder art (knight, tiles, flag) is generated, never
+        hand-edited: a fresh run must reproduce every committed byte
+        (0.10.1: one generator - tools/make_platformer_art.py)."""
         import hashlib
-        committed = (STARTER_PF / "assets_src" / "sprites" / "knight.png").read_bytes()
-        # run the generator's write against a temp path (same code path)
-        exec(compile(script, "make_knight_png.py", "exec"), ns)
-        ns["OUT"] = out
-        ns["write_png"](out, ns["pixel_grid"]())
-        assert hashlib.sha256(out.read_bytes()).hexdigest() == \
-            hashlib.sha256(committed).hexdigest(), \
-            "the committed knight.png must equal a fresh generation"
+        script = (REPO / "tools" / "make_platformer_art.py").read_text(encoding="utf-8")
+        ns = {"__file__": str(REPO / "tools" / "make_platformer_art.py"),
+              "__name__": "not_main", "OUT": tmp_path}
+        exec(compile(script, "make_platformer_art.py", "exec"), ns)
+        for fname, (grid, palette) in sorted(ns["pieces"]().items()):
+            fresh = tmp_path / fname
+            ns["write_png"](fresh, grid, palette)
+            committed = (STARTER_PF / "assets_src" / "sprites" / fname).read_bytes()
+            assert hashlib.sha256(fresh.read_bytes()).hexdigest() == \
+                hashlib.sha256(committed).hexdigest(), \
+                f"the committed {fname} must equal a fresh generation"
 
     def _copy(self, tmp_path):
         """A throwaway copy: the suite must never leave a generated
@@ -354,13 +386,16 @@ class TestTheKnightWalks:
         page.keyboard.up("ArrowLeft")
         assert page.evaluate("window.STARTER.face") == -1, "the knight must flip to face left"
 
-        # the knight's palette color (dark steel 74,83,97) at its center
+        # the knight's palette color (dark steel 74,83,97) at its center -
+        # sized by the balance data (the owner tunes the knight's size)
         px = page.evaluate("""(() => {
             const c = document.getElementById('world');
             const x = c.getContext('2d');
             const s = c.width / Render.VW, sy = c.height / Render.VH;
-            const d = x.getImageData(Math.floor((window.STARTER.x + 16) * s),
-                                     Math.floor(624 * sy), 1, 1).data;
+            const half = DATA.balance.knight.size / 2;
+            const k = window.STARTER.knight;
+            const d = x.getImageData(Math.floor((k.x + half) * s),
+                                     Math.floor((k.y + half) * sy), 1, 1).data;
             return [d[0], d[1], d[2], d[3]];
         })()""")
         assert px[3] == 255, "the knight's pixels must be on the canvas"

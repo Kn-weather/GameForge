@@ -1,65 +1,120 @@
 /* The starter platformer - the working game a platformer project begins
-   from (RE1: walk + draw; jump, tiles, camera and animation arrive with
-   the engine's later world modules). The systems to keep are at the
+   from (RE2: run, jump, land on tiles, hit a wall, fall into a pit and
+   respawn, reach the flag). Jump feel, tile art, the level and every
+   number live in the settings files. The systems to keep are at the
    bottom: read DATA, save via Save.init, run on Loop - plus the world
-   layer's trio: Render.init, Ent/Scene, draw inside Loop. Everything
-   above them is this starter's own gameplay. */
+   layer's shape: Input.init, Tiles.load, Ent/Scene, Camera,
+   Collide.moveAndCollide, and draw inside Loop. Everything above them
+   is this starter's own gameplay. */
 
 /* state + the save system (the key is permanent - a save-key, like an ID).
-   window.STARTER exposes the state so the suite (and the owner's debug)
-   can observe the walk and the save round-trip. */
-const S = { face: 1 };
+   window.STARTER exposes the live game for the suite (and the owner's
+   debug): the state, the knight ent and the level object. */
+const S = { face: 1, wins: 0 };
 window.STARTER = S;
 
 Save.init({
   key: 'gameforge_starter_platformer_v1',
   autosave: DATA.balance.autosave.seconds,
-  defaults: () => ({ x: DATA.entities.knight.x, face: 1 }),
-  collect: () => ({ x: Math.round(knight.x), face: S.face }),
+  defaults: () => ({ x: null, y: null, face: 1, wins: 0 }),
+  collect: () => ({ x: Math.round(S.knight.x), y: Math.round(S.knight.y),
+                    face: S.face, wins: S.wins }),
   apply(obj) {
-    const spawn = DATA.entities.knight.x;
-    const x = Number(obj.x);
-    S.x = isFinite(x) ? clamp(x, 0, Render.VW - DATA.balance.knight.size) : spawn;
+    const num = v => (v == null || !isFinite(Number(v))) ? null : Number(v);
+    S.saveX = num(obj.x);
+    S.saveY = num(obj.y);
     S.face = Number(obj.face) === -1 ? -1 : 1;
+    S.wins = Math.max(0, Math.floor(Number(obj.wins) || 0));
   },
 });
 
-/* the knight: an Ent placed from entities.yaml (the build validated its
-   sprite), drawn from the graphics manifest through drawSprite - every
-   tunable number lives in the settings files */
-const K = DATA.entities.knight, B = DATA.balance.knight;
+/* the world: the level from levels.yaml (tiles.yaml is its vocabulary),
+   the knight and the flag from entities.yaml - the build validated every
+   sprite reference before this ran */
+const K = DATA.entities.knight, F = DATA.entities.flag, B = DATA.balance.knight;
+const level = Tiles.load(DATA.levels.first_steps);
 const knight = new Ent(K.x, K.y, B.size, B.size);
-knight.draw = r => r.drawSprite(K.sprite, knight.x, knight.y,
-                                { w: knight.w, h: knight.h, flip: S.face < 0 });
-Scene.add(knight);
-if (S.x !== undefined) knight.x = S.x;          // the saved position, when present
+const flag = new Ent(F.x, F.y, DATA.balance.flag.size, DATA.balance.flag.size);
 
-/* raw keydown (RE1 - the polled input module arrives with RE2): the
-   arrow keys and A/D set the walk direction; nothing else is read */
-const keys = {};
-addEventListener('keydown', e => { keys[e.key] = true; });
-addEventListener('keyup',   e => { keys[e.key] = false; });
+/* input: named actions (keys here; the touch buttons below call
+   Input.set) - init BEFORE the Loop update so press edges are fresh */
+Input.init({
+  left:  ['arrowleft', 'a'],
+  right: ['arrowright', 'd'],
+  jump:  ['arrowup', 'w', ' '],
+});
 
-/* the floor, from balance - the virtual stage is 1280x720 (Render.VW/H) */
-const FLOOR_Y = DATA.balance.floor.y;
-
-function walk(dt) {
-  let dir = 0;
-  if (keys['ArrowLeft'] || keys['a'] || keys['A']) dir -= 1;
-  if (keys['ArrowRight'] || keys['d'] || keys['D']) dir += 1;
-  if (dir) S.face = dir;
-  knight.x = clamp(knight.x + dir * B.speed * dt, 0, Render.VW - knight.w);
-  S.x = knight.x;
+/* the spawn: a level's P letter wins; the entity sheet's x/y is the
+   fallback. A saved position (mid-run) restores in place of both. */
+function spawnPoint() {
+  if (S.saveX !== null && S.saveX !== undefined) return { x: S.saveX, y: S.saveY };
+  return level.spawn || { x: K.x, y: K.y };
+}
+function respawn() {
+  const p = spawnPoint();
+  knight.x = p.x; knight.y = p.y;
+  knight.vx = 0; knight.vy = 0;
 }
 
-/* the loop: update the world, then draw it - the pattern every
-   world-layer game keeps (Scene.draw draws Scene's ents in z order) */
+knight.draw = r => r.drawSprite(K.sprite, knight.x, knight.y,
+                                { w: knight.w, h: knight.h, flip: S.face < 0 });
+flag.draw = r => r.drawSprite(F.sprite, flag.x, flag.y, { w: flag.w, h: flag.h });
+Scene.add(flag);
+Scene.add(knight);
+S.knight = knight; S.level = level; S.flag = flag;   // the debug/test surface
+
+/* the camera follows the knight, clamped to the level - every world
+   draw offsets by it; the DOM HUD stays put */
+Camera.follow(knight, { bounds: level });
+Render.setCamera(Camera);
+
+/* the touch buttons hold the same actions the keys do */
+function hold(id, action) {
+  const b = document.getElementById(id);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); Input.set(action, true); });
+  for (const ev of ('pointerup pointercancel pointerleave').split(' '))
+    b.addEventListener(ev, () => Input.set(action, false));
+}
+hold('t-left', 'left'); hold('t-right', 'right'); hold('t-jump', 'jump');
+
+/* the win: touch the flag */
+const banner = document.getElementById('banner');
+document.getElementById('again').addEventListener('click', () => {
+  banner.hidden = true;
+  S.won = false;
+  S.saveX = null; S.saveY = null;          // the next run starts from the P spawn
+  respawn();
+});
+function win() {
+  if (S.won) return;                       // once per arrival - the overlap lasts many frames
+  S.won = true;
+  S.wins++;
+  banner.hidden = false;
+  S.saveX = null; S.saveY = null;
+  Save.save();
+}
+
+/* the loop: input -> physics -> camera -> draw (the pattern every
+   world-layer game keeps) */
+const PIT_MARGIN = 128;                     // below the level + this = fell off
+respawn();
 Render.init(document.getElementById('world'));
 Loop.start(dt => {
-  walk(dt);
+  const dir = (Input.right ? 1 : 0) - (Input.left ? 1 : 0);
+  if (dir) S.face = dir;
+  knight.vx = dir * B.speed;
+  if (Input.pressed('jump') && knight.onGround) knight.vy = -B.jump;
+  knight.vy += B.gravity * dt;
+  Collide.moveAndCollide(knight, level, dt);
+
+  if (knight.y > level.h + PIT_MARGIN) respawn();      // fell off the world
+  if (Collide.aabb(knight, flag)) win();               // reached the flag
+
+  S.x = knight.x; S.y = knight.y;                   // the live debug/test surface
+  Camera.update(dt);
   Scene.update(dt);
   Render.cls(DATA.theme.colors.sky);
-  Render.rect(0, FLOOR_Y, Render.VW, Render.VH - FLOOR_Y, DATA.theme.colors.floor);
+  level.draw();
   Scene.draw();
 });
 Loop.start(Save.tick.bind(Save));

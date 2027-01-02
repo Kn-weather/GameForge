@@ -193,6 +193,31 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      bytes. The .exe was rebuilt by the owner at 0.9.17 source but
      remains unverified as a fresh build - the verified Windows release
      is still v0.9.16's exe.
+0.10.1 (RE2, plan v4): the world layer plays. Four new format-2 modules:
+     input.js (polled actions - Input.left, Input.pressed('jump'),
+     Input.set for touch; press edges recorded BY THE EVENT so a
+     sub-frame tap still counts), camera.js (follow + deadzone + bounds
+     clamp + shake; Render.setCamera offsets world draws, never the DOM
+     HUD), collide.js (axis-separated moveAndCollide vs the tilemap:
+     onGround, wall stops, hit flags) and tiles.js (levels.yaml +
+     tiles.yaml -> the runtime level: grid, P spawn, solid lookups,
+     camera-aware draw). levels.yaml rows are map letters - tiles.yaml
+     claims the letters (sprite refs into the graphics manifest, solid,
+     unique A-Z; '.' and 'P' reserved) - and the build validates every
+     letter: an unknown one fails naming LEVEL, ROW and COLUMN (the
+     plan's RE2 proof). The starter-platformer becomes a playable
+     platformer: run, jump, land on tiles, stop at a wall, jump it,
+     fall into a pit and respawn at P, reach the flag and win - proven
+     per browser engine in the suite, plus a node-gated math-core class
+     (aabb, moveAndCollide, Tiles.load, Camera clamp/shake). The owner's
+     0.10.0 tuning rides along (knight size 64, 'Jack', the Mr Bedfort
+     fonts); balance.floor.y retired (the tilemap owns the ground now).
+     The platformer's placeholder art consolidates into one generator
+     (tools/make_platformer_art.py - knight + grass + stone + flag,
+     replacing make_knight_png.py) and the web package regenerates at
+     25 entries with __pycache__ excluded from the packer (an import
+     had leaked a .pyc into it). v1 games still build byte-identical -
+     the suite proves it against the whole six-module set now.
 """
 
 import sys

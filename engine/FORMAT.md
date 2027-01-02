@@ -113,7 +113,33 @@ Every scalar in every settings file is addressable at build time:
   `Render.drawSprite(key, x, y, {w, h, flip, alpha})` draws a
   graphics-manifest sprite (top-left at x, y; `flip` mirrors for facing;
   returns false until the image decodes). A missing key throws — Loop
-  logs it and continues.
+  logs it and continues. `Render.setCamera(Camera)` offsets every world
+  draw by the camera (the DOM HUD is not offset);
+  `Render.view()` reports the visible world window.
+- **input** *(format: 2)* — `Input.init({actions})` binds names to keys
+  (`{left: ['arrowleft', 'a'], jump: ['arrowup', 'w', ' ']}`); then
+  `Input.left` (held — a getter per bound action), `Input.pressed('jump')`
+  (this frame's press edge — recorded by the event, so a tap shorter than
+  a frame still counts), `Input.set(name, bool)` (touch buttons hold the
+  same actions), `Input.pointer` (virtual-stage pointer state). Call
+  `init` before `Loop.start(your update)`: edges are consumed per tick,
+  in registration order. A window blur clears held keys.
+- **camera** *(format: 2)* — `Camera.follow(ent, {bounds: level})`
+  (centered follow; `bounds` carries the loaded level's `w`/`h` and
+  clamps to it), `Camera.update(dt)` in the game's loop before drawing,
+  `Camera.shake(mag, secs)` (the offsets ride the draw, never the clamp).
+- **collide** *(format: 2)* — `Collide.aabb(a, b)` and
+  `Collide.moveAndCollide(ent, level, dt)`: axis-separated movement
+  against the tilemap's solid tiles — X then Y — zeroing the velocity on
+  the axis it hit, setting `ent.onGround` when it lands, returning
+  `{x, y}` hit flags. Apply gravity before the move (the platformer
+  pattern): a standing entity keeps pressing into the tile below and
+  stays grounded.
+- **tiles** *(format: 2)* — `Tiles.load(DATA.levels.<id>)` builds the
+  runtime level from `levels.yaml` + `tiles.yaml`: the grid, pixel size
+  (`w`, `h`), the `P` letter's `spawn`, `solidAt(col, row)` /
+  `solidPx(x, y)` for collision, and a camera-aware `draw()` that only
+  touches visible tiles.
 
 ## Assets — the manifests (the GameForge Assets-page format)
 
@@ -174,9 +200,54 @@ the entities is the game's code (`Ent` + `Scene` + `Render`, above); the
 starter-platformer project in the GameForge repo is the reference
 implementation of the whole layer.
 
-Arriving in later engine phases (documented as they land): input state,
-camera, tile collision, tilemaps, sprite animation playback — and, with
-them, `levels.yaml`/`tiles.yaml`.
+### The tile vocabulary — settings/tiles.yaml
+
+Tiles are data too. Each names a graphics-manifest sprite (so the Assets
+page swaps tile art like any other) and claims one map letter for the
+level rows:
+
+```yaml
+# settings/tiles.yaml
+solid_grass:
+  name: 'Grass Block'
+  sprite: 'tile_grass'     # a graphics.yaml key (Assets-page swappable)
+  solid: true              # the collision flag Collide reads
+  letter: 'G'              # the map symbol in levels.yaml rows
+```
+
+The build validates every tile: the sprite must be declared, `solid`
+must be a bare boolean, and letters are single uppercase A–Z, unique
+across the file — `.` (empty) and `P` (player spawn) are reserved and
+refused.
+
+### The world — settings/levels.yaml
+
+A level is named rows of map letters (the plan's "the level is data"):
+
+```yaml
+# settings/levels.yaml
+first_steps:
+  name: 'First Steps'
+  tile_size: 32
+  rows: ['........',
+         '...P....',
+         'GGGGGGGG']
+```
+
+Every row must be the same width; every letter must be a tile's letter,
+`.` or `P`. **An unknown letter fails the build naming the level, the
+row and the column** — `levels.yaml: first_steps: row 2, column 5:
+unknown letter 'X'`. The `rows` list is one line (the dialect has one
+key per line); the Level tab (VE2, the plan's visual editor) will be the
+humane way to edit it.
+
+At runtime, `Tiles.load` builds the level (the grid, the spawn, the
+solid lookups); `Collide.moveAndCollide` walks entities against it; the
+starter-platformer in the GameForge repo is the reference implementation
+of the whole playable loop.
+
+Arriving in later engine phases (documented as they land): sprite
+animation playback (RE3) — and, with it, the AI pack runtime (AP1).
 
 ## The build
 

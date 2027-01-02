@@ -54,10 +54,12 @@ def package_files():
     # the builder lands at the project root (create_project moves it
     # out of engine/ — the package ships it already moved)
     add_file("build.py", ROOT / "engine" / "build.py")
-    # the engine folder without its build.py
+    # the engine folder without its build.py (and never a cache: a
+    # __pycache__ created by an import must not ride the package)
     for p in sorted((ROOT / "engine").rglob("*")):
-        if p.is_file() and p.relative_to(ROOT / "engine").as_posix() != "build.py":
-            add_file("engine/" + p.relative_to(ROOT / "engine").as_posix(), p)
+        rel = p.relative_to(ROOT / "engine").as_posix()
+        if p.is_file() and rel != "build.py" and "__pycache__" not in rel:
+            add_file("engine/" + rel, p)
     # the README create_project writes into engine/
     out["engine/README.md"] = ng.ENGINE_README.encode("utf-8")
     # the starter game and its settings (main.js carries the TEMPLATE

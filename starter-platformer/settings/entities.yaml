@@ -1,8 +1,14 @@
 # The placed things (the world layer's entity sheet - engine/FORMAT.md).
 # The build validates every entity: x/y bare numbers, sprite a key
-# declared in graphics.yaml. IDs are permanent.
+# declared in graphics.yaml. IDs are permanent. The knight's x/y is the
+# fallback spawn; a level's 'P' letter (levels.yaml) overrides it.
 knight:
   name: 'Jack'
   sprite: 'knight'
-  x: 96
-  y: 608
+  x: 64
+  y: 544
+flag:
+  name: 'The Flag'
+  sprite: 'flag'
+  x: 1792
+  y: 576

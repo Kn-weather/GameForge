@@ -8,7 +8,7 @@
    uploaded — the answers live in localStorage until cleared. */
 (function () {
   "use strict";
-  var GF_VERSION = "0.10.0";        // steps with each GameForge release (tested)
+  var GF_VERSION = "0.10.1";        // steps with each GameForge release (tested)
   var Q = window.GFW_QUESTIONS;
   var B = window.GFW;
   var SAVE_KEY = "gameforge-web-interview-v1";

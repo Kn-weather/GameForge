@@ -34,7 +34,8 @@ GAME_DIR = "game"
 OUT_FILE = "index.html"
 
 ENGINE_JS = ("core.js", "icons.js", "audio.js", "save.js", "loop.js")
-ENGINE_JS_V2 = ("scene.js", "render.js")   # the world layer (RE1) - format: 2 projects only
+ENGINE_JS_V2 = ("scene.js", "render.js", "input.js", "camera.js",
+                "collide.js", "tiles.js")   # the world layer (RE1+RE2) - format: 2 only
 ENGINE_CSS = ("base.css",)
 
 # ── the strict dialect, as regular expressions (RT's exact rules) ─────────
@@ -342,6 +343,87 @@ def validate_entities(settings, assets):
                  f"sprites: in settings/graphics.yaml (or pick a declared key)")
 
 
+def validate_tiles(settings, assets):
+    """settings/tiles.yaml (RE2, the world layer): the tile vocabulary.
+    Each tile names a graphics-manifest sprite (swappable through the
+    Assets page), carries solid true/false, and claims one map letter
+    (A-Z) for levels.yaml rows. Letters are unique; '.' and 'P' are
+    reserved (empty and player spawn). Errors name the tile and value."""
+    fname = "tiles.yaml"
+    tiles = settings["tiles"]
+    if not isinstance(tiles, Node):
+        fail(fname, "the file must be a group of named tiles")
+    letters = {}
+    for tid, t in tiles.items():
+        if not isinstance(t, Node):
+            fail(f"{fname}: {tid}", "must be a row (sprite, solid, letter), not a bare value")
+        spr = t.get("sprite")
+        if not isinstance(spr, str) or not spr:
+            fail(f"{fname}: {tid}", "sprite must be a single-quoted graphics key")
+        if spr not in assets["sprites"]:
+            fail(f"{fname}: {tid}",
+                 f"sprite '{spr}' is not in the graphics manifest - declare it under "
+                 f"sprites: in settings/graphics.yaml (or pick a declared key)")
+        solid = t.get("solid")
+        if not isinstance(solid, bool):
+            fail(f"{fname}: {tid}", "solid must be true or false (a bare boolean)")
+        letter = t.get("letter")
+        if not isinstance(letter, str) or len(letter) != 1 or not "A" <= letter <= "Z":
+            fail(f"{fname}: {tid}", "letter must be one uppercase A-Z character "
+                                    "(the level rows' map symbol)")
+        if letter in ("P",):
+            fail(f"{fname}: {tid}", "letter 'P' is reserved (the player spawn in levels.yaml)")
+        if letter in letters:
+            fail(f"{fname}: {tid}", f"letter '{letter}' is already claimed by "
+                                    f"{letters[letter]} - one letter per tile")
+        letters[letter] = tid
+
+
+def validate_levels(settings):
+    """settings/levels.yaml (RE2, the world layer): the world as rows of
+    map letters. Every row the same length; every letter a declared tile
+    letter, '.' (empty) or 'P' (player spawn). An unknown letter fails
+    naming the level, the row and the column - the exact promise."""
+    fname = "levels.yaml"
+    levels = settings["levels"]
+    if not isinstance(levels, Node):
+        fail(fname, "the file must be a group of named levels")
+    tiles = settings.get("tiles")
+    if not isinstance(tiles, Node):
+        fail(fname, "a level needs settings/tiles.yaml (the tile vocabulary) "
+                    "beside it - letters mean tiles")
+    letters = {t.get("letter") for t in tiles.values()
+               if isinstance(t, Node) and isinstance(t.get("letter"), str)}
+    for lid, lv in levels.items():
+        if not isinstance(lv, Node):
+            fail(f"{fname}: {lid}", "must be a row (name, tile_size, rows), not a bare value")
+        if not isinstance(lv.get("name"), str) or not lv["name"]:
+            fail(f"{fname}: {lid}", "name must be a single-quoted display name")
+        ts = lv.get("tile_size")
+        if isinstance(ts, bool) or not isinstance(ts, (int, float)) or ts <= 0:
+            fail(f"{fname}: {lid}", "tile_size must be a bare number of pixels (> 0)")
+        rows = lv.get("rows")
+        if not isinstance(rows, list) or not rows:
+            fail(f"{fname}: {lid}", "rows must be a list of single-quoted map rows")
+        width = None
+        for r, row in enumerate(rows):
+            if not isinstance(row, str) or not row:
+                fail(f"{fname}: {lid}", f"row {r} must be a single-quoted map row")
+            if width is None:
+                width = len(row)
+            elif len(row) != width:
+                fail(f"{fname}: {lid}",
+                     f"row {r} is {len(row)} columns but row 0 has {width} - "
+                     f"every row must be the same width")
+            for c, ch in enumerate(row):
+                if ch in (".", "P"):
+                    continue
+                if ch not in letters:
+                    fail(f"{fname}: {lid}: row {r}, column {c}",
+                         f"unknown letter {ch!r} - declare its tile in settings/tiles.yaml "
+                         f"(or use '.' for empty / 'P' for the player spawn)")
+
+
 # ═══════════════════════════════ the build ════════════════════════════════
 
 def _js(v):
@@ -402,9 +484,13 @@ def main(argv):
     # 3. assets (the GameForge manifest format - optional)
     assets = load_assets(settings, settings)
 
-    # 3b. the world layer's entity sheet, when the project declares one
+    # 3b. the world layer's data sheets, when the project declares them
     if "entities" in settings:
         validate_entities(settings, assets)
+    if "tiles" in settings:
+        validate_tiles(settings, assets)
+    if "levels" in settings:
+        validate_levels(settings)
 
     # 4. engine sources (tokens resolve in css; js is engine-neutral).
     #    The world layer (scene, render) rides only with format: 2 -

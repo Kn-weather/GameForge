@@ -7,3 +7,7 @@ __pycache__/
 GameForgeBackups/
 logs/
 *.tmp
+
+# Generated game builds — Build (Ctrl+B) regenerates these; never shipped
+starter-platformer/index.html
+
