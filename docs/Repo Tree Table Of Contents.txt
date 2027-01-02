@@ -1,5 +1,5 @@
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-GAMEFORGE · 0.10.4 · REPO TREE TABLE OF CONTENTS
+GAMEFORGE · 0.10.5 · REPO TREE TABLE OF CONTENTS
 GameForge is the owner's no-code desktop editor (PySide6 + ruamel.yaml) for the
 YAML data + the asset manifests of CRITICAL ELEMENTS: ROGUE TYRANTS — and for any
 folder of block-style YAML data. This is its repository table of contents: every
@@ -18,7 +18,7 @@ in the repo so the packaged .exe is always one clone away. Transient caches
 ══════════════════════════════════════════════════════════════════════════════════════════════════
 PATH                                                                WHAT LIVES HERE
 AI_CODER.md                                                         the guide for AI coding assistants working via GameForge
-CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.10.4)
+CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.10.5)
 DELETE.txt                                                          the strays this delivery retires - this one: nothing (the sheet
                                                                     ships so the extract-and-commit step reads the same every time)
 GameForge.exe                                                       the packaged Windows executable (PyInstaller onefile) — the root
@@ -41,7 +41,7 @@ requirements.txt                                                    the tested d
 pytest.ini                                                          the test suite's config, at the repo root so `python -m pytest`
                                                                     finds testpaths and -x — returned to the root at 0.9.4 (the
                                                                     reorganization had moved it into build/, where pytest never looks)
-version.txt                                                         the current version stamp (v0.10.4)
+version.txt                                                         the current version stamp (v0.10.5)
 .github/workflows/                                                  the repo's CI/CD (GFW7, 0.9.16)
 .github/workflows/deploy-web.yml                                    the GameForge Web deployment — GitHub's
                                                                     branch deployment only offers root or
@@ -87,10 +87,11 @@ build/gameforge_layout.py                                           the Layout t
                                                                     drag-to-edit) and LayoutMixin — drag writes through
                                                                     the same remember/undo stack, bracket lists keep
                                                                     their '[a, b, c]' form
-build/gameforge_level.py                                            the Level tab (VE1, 0.10.4) - levels.yaml to scale with its real
-                                                                    tiles, entities draggable to their grid position (the drop writes
-                                                                    x/y through remember(): undo, dirty, the dialect); unknown letters
-                                                                    flag red, only entities.yaml is ever written
+build/gameforge_level.py                                            the Level tab (VE1+VE2, 0.10.5) - levels.yaml to scale with its
+                                                                    real tiles; the palette paints/erases tiles (strokes are one
+                                                                    undoable write), places entities by click, and New level...
+                                                                    creates a paintable empty level - whole levels built without
+                                                                    code; only levels.yaml and entities.yaml are ever written
 build/gameforge_log.py                                              the observability pair (0.9.1): the error log (Log / LOG), the hooks
                                                                     that capture unhandled exceptions, thread errors and Qt warnings,
                                                                     and the Debug window
@@ -275,6 +276,8 @@ docs/Patch Notes/v0.10.1_PATCH_NOTES.md                             the 0.10.1 R
 docs/Patch Notes/v0.10.2_PATCH_NOTES.md                             the 0.10.2 RE3 release notes - sprite animation playback, the
 docs/Patch Notes/v0.10.3_PATCH_NOTES.md                             the 0.10.3 AP1 release notes - the AI pack runtime, the Kenshi
 docs/Patch Notes/v0.10.4_PATCH_NOTES.md                             the 0.10.4 VE1 release notes - the Level tab, the drag loop,
+docs/Patch Notes/v0.10.5_PATCH_NOTES.md                             the 0.10.5 VE2 release notes - tile painting, placement,
+                                                                    New level..., the single-undo stroke
                                                                     the guardrails
                                                                     test, the creatures in the starter
                                                                     catalog born validated, the knight walks
@@ -400,6 +403,11 @@ tests/test_ve1.py                                                   the VE1 suit
                                                                     yaml -> build -> the game's DATA), undo/redo, only-entities-
                                                                     written, red flags, placeholders, and the real mouse drag's
                                                                     grid snap
+tests/test_ve2.py                                                   the VE2 suite (0.10.5) - the palette (the sheets' own letters/ids),
+                                                                    the strokes (paint + single-undo, the dialect round-trip, erase,
+                                                                    P honesty, ragged-row repair), the done-when loop (paint ->
+                                                                    build -> the game's DATA), placement clicks, New level..., and
+                                                                    the only-two-sheets guardrail
 tools/                                                              the maintainer tooling (GFW1, 0.9.12)
 tools/export_questionnaire.py                                       writes shared/new_game_questions.json from the
                                                                     Python bank — the bank is the authority, the
@@ -479,6 +487,9 @@ version/v0.10.2/gameforge-ap1-0.10.2-preupdate.zip                  the zip that
 version/v0.10.3/                                                    the pre-update backup of the 0.10.4 VE1 delivery (the 0.10.3
                                                                     copies of exactly the files it replaces - the rollback point)
 version/v0.10.3/gameforge-ve1-0.10.3-preupdate.zip                  the zip that holds those 0.10.3 copies
+version/v0.10.4/                                                    the pre-update backup of the 0.10.5 VE2 delivery (the 0.10.4
+                                                                    copies of exactly the files it replaces - the rollback point)
+version/v0.10.4/gameforge-ve2-0.10.4-preupdate.zip                  the zip that holds those 0.10.4 copies
 web/                                                                the GameForge Web static site (GFW2+GFW4,
                                                                     0.9.14): no framework, no build step, no
                                                                     backend — the New Game interview + the
@@ -529,6 +540,6 @@ web/assets/base-project.manifest.json                               the package'
                                                                     the save-key template, build date, SHA-256,
                                                                     file count
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-200 paths mapped (166 files, 34 folders) — hand-maintained: update this map in the
-same commit that changes the tree · GameForge 0.10.4 · 2027-01-02
+202 paths mapped (167 files, 35 folders) — hand-maintained: update this map in the
+same commit that changes the tree · GameForge 0.10.5 · 2027-01-02
 ══════════════════════════════════════════════════════════════════════════════════════════════════

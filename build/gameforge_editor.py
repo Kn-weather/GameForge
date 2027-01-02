@@ -412,10 +412,10 @@ class EditorMixin:
                 self.fill_layout()
             return
         if self.on_level():
-            d = self.doc_by_name("entities.yaml")
-            if d and d.undo:
-                d.redo.append(copy.deepcopy(d.data)); d.data = d.undo.pop()
-                self.fill_level()
+            d = self.level_undo_doc()                 # VE2: strokes write levels,
+            if d and d.undo:                          # drags write entities - undo
+                d.redo.append(copy.deepcopy(d.data)); d.data = d.undo.pop()  # steps the one
+                self.fill_level()                     # the last edit touched
             return
         if self.on_assets():
             trio = self.asset_docs()
@@ -439,7 +439,8 @@ class EditorMixin:
                 self.fill_layout()
             return
         if self.on_level():
-            d = self.doc_by_name("entities.yaml")
+            d = self._level_last_doc if getattr(self, "_level_last_doc", None) is not None \
+                else self.doc_by_name("entities.yaml")
             if d and d.redo:
                 d.undo.append(copy.deepcopy(d.data)); d.data = d.redo.pop()
                 self.fill_level()

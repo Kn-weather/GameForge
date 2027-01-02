@@ -280,6 +280,25 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      is the reference. Editor-only: no engine, starter or build change
      (the web package is byte-identical but for the manifest's version
      step).
+0.10.5 (VE2, plan v4): tile painting + entity placement - whole levels
+     built without code. The Level tab gains the palette: Select (VE1's
+     drag), Erase, one Paint button per tiles.yaml tile (the letter is
+     the tile's own claim - stable by construction), one Place button
+     per entities.yaml id (a click writes its grid-snapped x/y through
+     the VE1 path), and New level... (a well-formed 40x14 empty entry
+     in the dialect's exact shape: a single-quoted name, a FLOW-style
+     list of single-quoted rows). Paint strokes are ONE undoable write:
+     press-move-release commits through remember(), so one Ctrl+Z
+     reverts the whole stroke - and since the tab now writes two docs
+     (levels for strokes, entities for drags), undo follows the
+     last-touched one. Painting previews live, may cross rows, replaces
+     any letter (P included - a level may have no spawn; the game falls
+     back to the entity sheet, data rules), and repairs ragged rows to
+     the canvas's width. The done-when's machine half is a standing
+     check: paint into the live level -> Save all -> build -> the
+     game's DATA carries the painted world. The owner's half - a whole
+     new level built entirely in GameForge, zero hand-edits, played -
+     is the manual pass. Editor-only: no engine or starter change.
 """
 
 import sys
