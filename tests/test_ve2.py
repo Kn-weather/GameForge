@@ -22,6 +22,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "build"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -273,3 +275,238 @@ class TestNewLevel:
                  for p in (root / "settings").glob("*.yaml")}
         changed = {k for k in after if before[k] != after[k]}
         assert changed == {"levels.yaml", "entities.yaml"}
+
+
+# ═════════════════ 0.10.7: the "plays as built" fix (the owner's ════════════
+# ═════════════════ VE2 report: the new level never played)      ════════════
+
+class TestThePlaysAsBuiltFix:
+    """The owner's report — 'New level… → paint → place → build → play
+    still showed the sample level' — had three roots, each fixed and each
+    checked here: (1) the game hardcoded first_steps, so a new level never
+    played even from a green build — the game now loads the file's FIRST
+    level and the tab writes that order (Make start level); (2) an
+    uppercase id (Test_copy) made the build REFUSE the whole file — the
+    build is the gate, but the editor now gates the ids it creates and the
+    Level tab flags a bad one before any build; (3) Play opened a stale
+    build silently — it now says so."""
+
+    def test_make_start_level_writes_the_order_and_undoes(self, win, app, tmp_path):
+        """Make start level moves the selected level to the top of
+        levels.yaml as ONE undoable write; the saved text round-trips the
+        dialect (header comment, quoted rows) and --check stays green;
+        the built page's DATA carries the new order."""
+        root = pf_copy(tmp_path)
+        win.load(root / "settings"); app.processEvents()
+        open_level_tab(win, app)
+        v = win.level_view
+        d = win.level_doc()
+        assert list(d.data.keys()) == ["first_steps", "test_copy"]
+        i = v.pick.findData("test_copy")
+        v.pick.setCurrentIndex(i); app.processEvents()
+        win.level_make_start(); app.processEvents()
+        assert list(d.data.keys()) == ["test_copy", "first_steps"]
+        assert v.pick.currentData() == "test_copy"          # the view follows
+        win.save(); app.processEvents()
+        text = (root / "settings" / "levels.yaml").read_text(encoding="utf-8")
+        assert text.index("test_copy:") < text.index("first_steps:")
+        assert text.startswith("# The world")               # the header survives
+        c = subprocess.run([PY, "build.py", "--check"], cwd=str(root),
+                           capture_output=True, text=True)
+        assert c.returncode == 0, c.stderr
+        b = subprocess.run([PY, "build.py"], cwd=str(root), capture_output=True, text=True)
+        assert b.returncode == 0, b.stderr
+        page = (root / "index.html").read_text(encoding="utf-8")
+        assert page.index('"test_copy"') < page.index('"first_steps"')
+        win.undo(); app.processEvents()                      # ONE undo reverts
+        assert list(d.data.keys()) == ["first_steps", "test_copy"]
+
+    def test_making_the_first_level_start_is_a_noop_message(self, win, app, tmp_path):
+        root = pf_copy(tmp_path)
+        win.load(root / "settings"); app.processEvents()
+        open_level_tab(win, app)
+        d = win.level_doc()
+        win.level_make_start(); app.processEvents()          # first_steps picked
+        assert list(d.data.keys()) == ["first_steps", "test_copy"]   # untouched
+        assert not d.undo
+
+    def test_the_refill_keeps_the_painted_level(self, win, app, tmp_path):
+        """The Animation tab's rule, come to the Level tab: a write must
+        never bounce the picker — painting on the second level used to
+        snap the canvas back to the first."""
+        root = pf_copy(tmp_path)
+        win.load(root / "settings"); app.processEvents()
+        open_level_tab(win, app)
+        v = win.level_view
+        v.pick.setCurrentIndex(v.pick.findData("test_copy")); app.processEvents()
+        stroke(v.canvas, [(3, 7)], "S")
+        assert v.pick.currentData() == "test_copy"
+
+    def test_a_bad_level_id_flags_before_the_build(self, win, app, tmp_path):
+        """The owner's actual file (an uppercase Test_copy key): the model
+        flags it — the build is still the gate, but the tab says so first."""
+        from gameforge_level import level_model
+        from gameforge_core import yaml
+        root = pf_copy(tmp_path)
+        lv = root / "settings" / "levels.yaml"
+        lv.write_text(lv.read_text(encoding="utf-8")
+                      .replace("test_copy:", "Test_copy:", 1), encoding="utf-8")
+        m = level_model({"levels.yaml": yaml.load(lv.read_text(encoding="utf-8"))})
+        assert m["bad_ids"] == ["Test_copy"]
+        c = subprocess.run([PY, "build.py", "--check"], cwd=str(root),
+                           capture_output=True, text=True)
+        assert c.returncode != 0 and "Test_copy" in c.stderr
+
+    def test_the_id_gate_refuses_what_the_build_would(self, win, app, tmp_path, monkeypatch):
+        """The editor now refuses to create the id the build would refuse
+        (the owner's Test_copy path: Duplicate -> an uppercase id): a
+        format-2 project's insert gates snake_case; a v1-style project
+        keeps accepting any id (its build is its own)."""
+        root = pf_copy(tmp_path)
+        win.load(root / "settings"); app.processEvents()
+        names = [win.tabs.tabText(i) for i in range(win.tabs.count())]
+        win.tabs.setCurrentIndex(names.index("Levels")); app.processEvents()
+        d = win.level_doc()
+        monkeypatch.setattr("gameforge_editor.QMessageBox.warning", lambda *a, **k: None)
+        monkeypatch.setattr("gameforge_editor.QInputDialog.getText",
+                            lambda *a, **k: ("Test", True))
+        n = len(d.data)
+        win.insert((), {"name": "X"}, "Test"); app.processEvents()
+        assert "Test" not in d.data and len(d.data) == n and not d.undo
+        monkeypatch.setattr("gameforge_editor.QInputDialog.getText",
+                            lambda *a, **k: ("my_level", True))
+        win.insert((), {"name": "X"}, "my_level"); app.processEvents()
+        assert "my_level" in d.data
+        # a v1-style folder (the repo sample) keeps any-case ids
+        win.load(REPO / "docs" / "sample"); app.processEvents()
+        monkeypatch.setattr("gameforge_editor.QInputDialog.getText",
+                            lambda *a, **k: ("MixedCase", True))
+        doc = win.doc()
+        before = set(doc.data)
+        win.insert((), {"name": "X"}, "MixedCase"); app.processEvents()
+        assert "MixedCase" in doc.data and set(before) <= set(doc.data)
+
+    def test_play_warns_when_the_build_is_stale(self, win, app, tmp_path, monkeypatch):
+        """Play opens the game file without rebuilding — when a settings
+        file is newer than the game file, it says so now (the owner's
+        'didn't update the index.html' half): No keeps the old build
+        closed, Yes opens it anyway."""
+        from PySide6.QtWidgets import QMessageBox
+        import gameforge_build
+        root = pf_copy(tmp_path)
+        b = subprocess.run([PY, "build.py"], cwd=str(root), capture_output=True, text=True)
+        assert b.returncode == 0, b.stderr
+        import time
+        time.sleep(0.05)
+        (root / "settings" / "levels.yaml").write_text(
+            (root / "settings" / "levels.yaml").read_text(encoding="utf-8") + "\n",
+            encoding="utf-8")                       # a save AFTER the build
+        win.load(root / "settings"); app.processEvents()
+        opened, answers = [], []
+        monkeypatch.setattr("gameforge_build.QDesktopServices.openUrl",
+                            lambda u: opened.append(u.toString()))
+        monkeypatch.setattr("gameforge_build.QMessageBox.question",
+                            lambda *a, **k: (answers.append(1), QMessageBox.No)[1])
+        win.play(); app.processEvents()
+        assert len(answers) == 1 and not opened       # warned, not opened
+        monkeypatch.setattr("gameforge_build.QMessageBox.question",
+                            lambda *a, **k: QMessageBox.Yes)
+        win.play(); app.processEvents()
+        assert len(opened) == 1 and opened[0].endswith("index.html")
+
+
+def _playwright():
+    try:
+        import playwright.sync_api as ps
+        return ps
+    except ImportError:
+        return None
+
+
+PS = _playwright()
+
+
+def _engines_available(ps):
+    out = []
+    if ps is None:
+        return out
+    for engine in ("chromium", "firefox"):
+        try:
+            with ps.sync_playwright() as p:
+                b = getattr(p, engine).launch()
+                b.close()
+            out.append(engine)
+        except Exception:
+            pass
+    return out
+
+
+ENGINES = _engines_available(PS)
+
+
+@pytest.mark.skipif(PS is None or not ENGINES,
+                    reason="playwright (or any of its browsers) is not installed — the built level cannot play")
+class TestTheNewLevelPlays:
+    """VE2's done-when, completed: a whole new level built entirely in
+    GameForge (New level…, paint strokes, a P spawn, Make start level —
+    zero hand-edits), built, and the PLAYED GAME LOADS IT: the starter's
+    game reads the file's first level, and the tab wrote that order."""
+
+    @pytest.fixture(params=ENGINES)
+    def page(self, request, tmp_path, monkeypatch):
+        serve = pf_copy(tmp_path)
+        from PySide6.QtWidgets import QApplication
+        from gameforge_window import Main
+        app = QApplication.instance() or QApplication([])
+        win = Main()
+        win.load(serve / "settings"); app.processEvents()
+        open_level_tab(win, app)
+        # a whole level, built entirely on the tab:
+        monkeypatch.setattr("gameforge_level.QInputDialog.getText",
+                            lambda *a, **k: ("cave_home", True))
+        win.level_new(); app.processEvents()
+        stroke(win.level_view.canvas, [(13, c) for c in range(40)], "G")   # the ground
+        stroke(win.level_view.canvas, [(2, 2)], "P")                       # the spawn
+        win.level_make_start(); app.processEvents()                        # it plays first
+        win.save(); app.processEvents()
+        b = subprocess.run([PY, "build.py"], cwd=str(serve),
+                           capture_output=True, text=True, timeout=60)
+        assert b.returncode == 0, b.stderr
+        proc = subprocess.Popen([PY, "-m", "http.server", "0"], cwd=str(serve),
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        import re as _re
+        line = proc.stdout.readline().decode("utf-8", "replace")
+        m = _re.search(r"port (\d+)", line, _re.I) or _re.search(r":(\d+)", line)
+        assert m, f"the test server did not report its port: {line!r}"
+        port = m.group(1)
+        url = f"http://127.0.0.1:{port}/"
+        with PS.sync_playwright() as p:
+            browser = getattr(p, request.param).launch()
+            pg = browser.new_page()
+            errors = []
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.goto(url)
+            pg.wait_for_function("window.STARTER && window.STARTER.knight")
+            pg.evaluate("Save.hardReset()")
+            pg.evaluate("document.getElementById('again').click()")
+            pg._test_errors = errors
+            yield pg
+            browser.close()
+        proc.terminate()
+        proc.wait(timeout=10)
+
+    def test_the_built_level_is_the_one_that_plays(self, page):
+        errors = page._test_errors
+
+        # the game loaded the tab-built level, not the starter's sample:
+        # a 40-column level (New level…'s shape), first in the file
+        assert page.evaluate("Object.keys(DATA.levels)[0]") == "cave_home"
+        assert page.evaluate("window.STARTER.level.w") == 40 * 32
+
+        # it is playable: the P spawn placed the knight, the painted
+        # ground holds him (he fell, he landed, he stayed on the level)
+        page.wait_for_timeout(600)
+        y = page.evaluate("Math.round(window.STARTER.knight.y)")
+        assert 0 < y < 14 * 32, "the knight must be standing on the painted ground"
+
+        assert not errors, errors

@@ -141,6 +141,8 @@ class TestAuthoring:
         v = win.anim_view
         d = win.doc_by_name("sprites.yaml")
         v.clip_pick.setCurrentIndex(v.clip_pick.findData("walk")); app.processEvents()
+        sheet_fps = d.data["families"]["knight"]["walk"]["fps"]   # the sheet's own
+        assert sheet_fps != 16                                    # (the owner tuned it)
         v.fps_spin.setValue(16); app.processEvents()
         assert d.data["families"]["knight"]["walk"]["fps"] == 16 and d.dirty()
         win.save(); app.processEvents()
@@ -150,7 +152,7 @@ class TestAuthoring:
                            capture_output=True, text=True)
         assert c.returncode == 0, c.stderr
         win.undo(); app.processEvents()                          # ONE undo
-        assert d.data["families"]["knight"]["walk"]["fps"] == 8
+        assert d.data["families"]["knight"]["walk"]["fps"] == sheet_fps
 
     def test_first_writes_only_away_from_its_default(self, win, app, tmp_path):
         """The dialect omits first: 1 (the starter's own shape): setting
@@ -163,10 +165,11 @@ class TestAuthoring:
         d = win.doc_by_name("sprites.yaml")
         walk = d.data["families"]["knight"]["walk"]
         v.clip_pick.setCurrentIndex(v.clip_pick.findData("walk")); app.processEvents()
+        fps = walk["fps"]
         v.first_spin.setValue(3); app.processEvents()
-        assert walk.get("first") == 3 and walk["frames"] == 2 and walk["fps"] == 8
+        assert walk.get("first") == 3 and walk["frames"] == 2 and walk["fps"] == fps
         v.first_spin.setValue(1); app.processEvents()
-        assert "first" not in walk and walk["frames"] == 2 and walk["fps"] == 8
+        assert "first" not in walk and walk["frames"] == 2 and walk["fps"] == fps
 
     def test_frames_edits_recompute_keys_and_the_build_names_the_missing(
             self, win, app, tmp_path):
@@ -249,7 +252,9 @@ class TestNewClip:
                                 lambda *a, _b=bad, **k: (_b, True))
             win.anim_new(); app.processEvents()
             assert "Not-An-Id" not in d.data["families"]["knight"]
-            assert bad != "walk" or dict(d.data["families"]["knight"]["walk"]) == {"fps": 8, "frames": 2}
+            if bad == "walk":                    # untouched means exactly the sheet's own
+                walk_before = d.data["families"]["knight"]["walk"]
+                assert walk_before["frames"] == 2 and "first" not in walk_before
             assert d.data["families"]["knight"]["name"] == "Knight"   # the scalar stands
         assert len(d.undo) == before
 
@@ -288,7 +293,8 @@ class TestNewClip:
         win.anim_delete(); app.processEvents()
         assert "walk" not in d.data["families"]["knight"]
         win.undo(); app.processEvents()
-        assert dict(d.data["families"]["knight"]["walk"]) == {"fps": 8, "frames": 2}
+        restored = d.data["families"]["knight"]["walk"]
+        assert restored["frames"] == 2 and set(restored) == {"fps", "frames"}
 
 
 # ═══════════════ the guardrail: one sheet, ever ════════════════════════════

@@ -32,7 +32,11 @@ Save.init({
    the knight and the flag from entities.yaml - the build validated every
    sprite reference before this ran */
 const K = DATA.entities.knight, F = DATA.entities.flag, B = DATA.balance.knight;
-const level = Tiles.load(DATA.levels.first_steps);
+/* the start level: the file's FIRST entry — 'which level plays' is the
+   game's pick, made data-addressable: the Level tab's Make start level
+   writes that order, so a level built in GameForge plays the moment it
+   is first. */
+const level = Tiles.load(DATA.levels[Object.keys(DATA.levels)[0]]);
 const knight = new Ent(K.x, K.y, B.size, B.size);
 const flag = new Ent(F.x, F.y, DATA.balance.flag.size, DATA.balance.flag.size);
 

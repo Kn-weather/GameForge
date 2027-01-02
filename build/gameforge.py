@@ -329,6 +329,46 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      keys, shared cap). Editor-only: no engine, starter or build
      change (the web package is byte-identical but for the manifest's
      version step).
+0.10.7 (AP2 + the VE2 bug's fix, plan v4): the Packs tab - a
+     creature's brain authored as behavior phrases, in priority
+     order - plus the fix for the owner's VE2 report ("New level...
+     -> paint -> place -> build -> play still showed the sample
+     level"). THE BUG had three roots, each fixed: (1) the starter's
+     game hardcoded first_steps, so a new level never played even
+     from a green build - the game now loads the file's FIRST level
+     and the Level tab writes that order (Make start level: a
+     levels.yaml reorder, ONE undoable write, the header comment
+     preserved); (2) the owner's testing commit left an uppercase
+     Test_copy key, the build REFUSED the whole file - so index.html
+     was never rebuilt and Play kept the old sample. The build is
+     the gate (it held), but the editor now catches the class: a
+     format-2 project's insert() gates snake_case ids, and the
+     Level tab flags a bad key before any build. The owner's painted
+     level is kept as test_copy; their entity drags (a flag in the
+     sky, a floating wolf - the reference game's reach-the-flag
+     loop broken) are restored to the reference layout; their walk
+     fps tweaks (10/12) are kept. (3) Play opened a stale build
+     silently - it now warns when a settings file is newer than the
+     game file. THE TAB (build/gameforge_packs.py, after
+     Animation): the drag-to-reorder behavior list (list order IS
+     the priority; a press-drag-release is ONE undoable write), the
+     parameter form (behavior - the closed 8; teams - checkable,
+     the teams.yaml ids; distance/radius/pause/amount; the
+     condition dropdown - the closed 5 - with its number; a live
+     preview, then Write phrase as ONE undoable write; an invalid
+     draft is refused with the rule named - an undeclared team is
+     unreachable by construction), New behavior... (a valid default
+     at the list's end) / Delete behavior (refused on the last row
+     - the build requires one), New pack... (the id rules:
+     snake_case, unique, permanent), the used-by reverse lookup,
+     the events displayed read-only, and build errors that jump to
+     the pack AND the behavior they name. The entity ai: linked
+     drop-down is G5's own machinery (verified). Only ai_packs.yaml
+     is ever written. Done-when: the pet made entirely in
+     GameForge - entity + sprite + pack, Build, Play - browser-
+     gated on both engines; the reorder -> YAML round-trip is
+     covered the way the Layout tab's line-drag is. Census: 296
+     core + 5 real-data.
 """
 
 import sys

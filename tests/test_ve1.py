@@ -52,15 +52,18 @@ def open_level_tab(win, app):
 
 class TestTheModel:
     def test_the_platformer_model(self):
-        """The real sheets, through the pure read path: one level with its
-        size from tile_size, the four placed entities, the letter map."""
+        """The real sheets, through the pure read path: the levels with
+        their size from tile_size, the four placed entities, the letter
+        map. (0.10.7: the starter carries two levels — the owner's kept
+        VE2 painting test beside first_steps.)"""
         import ruamel.yaml
         y = ruamel.yaml.YAML(typ="safe")
         data = {}
         for name in ("levels.yaml", "tiles.yaml", "entities.yaml"):
             data[name] = y.load((STARTER_PF / "settings" / name).read_text(encoding="utf-8"))
         m = level_model(data)
-        assert len(m["levels"]) == 1
+        assert [x["id"] for x in m["levels"]] == ["first_steps", "test_copy"]
+        assert m["bad_ids"] == []
         lv = m["levels"][0]
         assert lv["id"] == "first_steps" and lv["tile_size"] == 32
         assert lv["cols"] == 60 and len(lv["rows"]) == 22
@@ -82,7 +85,8 @@ class TestTheModel:
 
     def test_missing_or_malformed_sheets_degrade(self):
         m = level_model({})
-        assert m == {"levels": [], "entities": [], "letter_tiles": {}, "bad": []}
+        assert m == {"levels": [], "entities": [], "letter_tiles": {},
+                     "bad": [], "bad_ids": []}
         m = level_model({"entities.yaml": {"k": {"x": 1, "y": 2, "size": 16}},
                          "levels.yaml": {"a": "just a string"}})
         assert m["entities"] and not m["levels"]       # a malformed level is skipped, not fatal
@@ -95,11 +99,12 @@ class TestTheLevelTab:
         root = pf_copy(tmp_path)
         win.load(root / "settings"); app.processEvents()
         assert win.level_ok
-        assert win.tabs.tabText(win.tabs.count() - 2) == "Level"      # VE3: the
-        assert win.tabs.tabText(win.tabs.count() - 1) == "Animation"  # catalog's tab is last
+        names = [win.tabs.tabText(i) for i in range(win.tabs.count())]
+        assert names.index("Level") < names.index("Animation") < names.index("Packs")
         open_level_tab(win, app)
         assert win.level_view.isVisible() and not win.search.isVisible()
-        assert not win.level_view.pick.isVisible()           # one level: no picker
+        assert win.level_view.pick.isVisibleTo(win.level_view)   # the starter now
+        # carries the owner's VE2 test level beside first_steps (0.10.7)
         lv = win.level_view.current_level()
         assert lv["id"] == "first_steps" and lv["w"] == 1920
         assert {e["id"] for e in win.level_view.canvas.entities} == \
@@ -204,7 +209,11 @@ class TestTheLevelTab:
     def test_multiple_levels_pick_from_the_combo(self, win, app, tmp_path):
         root = pf_copy(tmp_path)
         lv = root / "settings" / "levels.yaml"
-        lv.write_text(lv.read_text(encoding="utf-8") +
+        text = lv.read_text(encoding="utf-8")
+        i = text.find("\n\n# The owner's")           # a single-level base: the
+        if i > 0:                                     # starter's second level
+            text = text[:i] + "\n"                   # rides behind that comment
+        lv.write_text(text +
                       "second:\n  name: 'Second'\n  tile_size: 32\n  rows: ['..', 'PP']\n",
                       encoding="utf-8")
         win.load(root / "settings"); app.processEvents()

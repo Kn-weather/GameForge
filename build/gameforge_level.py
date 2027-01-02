@@ -31,11 +31,15 @@ marks itself gold.
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QButtonGroup, QComboBox, QHBoxLayout,
-                               QInputDialog, QPushButton, QVBoxLayout, QWidget)
+                               QInputDialog, QLabel, QPushButton,
+                               QVBoxLayout, QWidget)
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import SingleQuotedScalarString
 
 from gameforge_log import LOG
+
+import re as _re
+_ID_RX = _re.compile(r"[a-z][a-z0-9_]*")
 
 
 # ═════════════════════════ the read path (pure, testable) ═════════════════
@@ -69,9 +73,12 @@ def level_model(data_by_name):
 
     levels = []
     bad = []
+    bad_ids = []                     # keys the build's dialect would refuse
     for lid, lv in (levels_doc.items() if isinstance(levels_doc, dict) else []):
-        if not isinstance(lv, dict):
-            continue
+        if not _ID_RX.fullmatch(str(lid)):
+            bad_ids.append(str(lid))     # the owner's 'Test_copy' lesson: a
+        if not isinstance(lv, dict):     # refused build never writes the
+            continue                     # game file - Play shows the old one
         ts = _num(lv.get("tile_size"), 32) or 32
         rows = [str(r) for r in (lv.get("rows") or []) if r is not None]
         if not rows:
@@ -98,7 +105,7 @@ def level_model(data_by_name):
                          "size": int(_num(row.get("size"), 32))})
 
     return {"levels": levels, "entities": entities,
-            "letter_tiles": letter_tiles, "bad": bad}
+            "letter_tiles": letter_tiles, "bad": bad, "bad_ids": bad_ids}
 
 
 # ═════════════════════════ the canvas (the StageView pattern) ═════════════
@@ -321,15 +328,22 @@ class LevelView(QWidget):
         box.addWidget(self.canvas)
         self.pick.currentIndexChanged.connect(self._level_picked)   # bound method (the G5 rule)
 
-    def set_data(self, model, pixmaps, write, write_stroke, on_new_level):
+    def set_data(self, model, pixmaps, write, write_stroke, on_new_level,
+                 on_make_start=None):
         self.model, self.pixmaps = model, pixmaps
         self.write, self.write_stroke = write, write_stroke
         self.on_new_level = on_new_level
+        self.on_make_start = on_make_start
+        # a refill keeps the picked level (the Animation tab's rule: a
+        # write must never bounce the picker — painting on the second
+        # level used to snap the canvas back to the first)
+        keep = self.pick.currentData()
         self.pick.blockSignals(True)
         self.pick.clear()
         for lv in model["levels"]:
             self.pick.addItem(f"{lv['name']}  ({lv['id']})", lv["id"])
-        self.pick.setCurrentIndex(0)
+        i = self.pick.findData(keep) if keep is not None else -1
+        self.pick.setCurrentIndex(i if i >= 0 else 0)
         self.pick.blockSignals(False)
         self.pick.setVisible(len(model["levels"]) > 1)
         self._build_palette()
@@ -373,8 +387,26 @@ class LevelView(QWidget):
         new_btn.setCursor(Qt.PointingHandCursor)
         new_btn.clicked.connect(self._new_level)      # bound method (the G5 rule)
         self._bar_box.addWidget(new_btn)
+        # the start level: the game loads the FIRST level in levels.yaml
+        # (the starter's own game code reads the file's first entry), so
+        # a new level plays the moment it is first — this button writes
+        # that order (a levels.yaml reorder, one undoable write).
+        start_btn = QPushButton("Make start level")
+        start_btn.setToolTip("Move this level to the top of levels.yaml — the game "
+                             "loads the first level, so this is what Play shows")
+        start_btn.setCursor(Qt.PointingHandCursor)
+        start_btn.clicked.connect(self._make_start)   # bound method (the G5 rule)
+        self._bar_box.addWidget(start_btn)
+        if self.model and self.model["levels"]:
+            self._start_lab = QLabel(f"★ start: {self.model['levels'][0]['id']}")
+            self._start_lab.setStyleSheet("color: #e0b34c;")
+            self._bar_box.addWidget(self._start_lab)
         self._bar_box.addStretch(1)
         self.bar.show()
+
+    def _make_start(self, _c=False):
+        if self.on_make_start is not None:
+            self.on_make_start()
 
     def _new_level(self, _c=False):
         if self.on_new_level is not None:
@@ -424,10 +456,19 @@ class LevelMixin:
         self.split.hide()
         self.level_view.show()
         self.level_view.set_data(model, pix, self.level_write,
-                                 self.level_stroke_write, self.level_new)
+                                 self.level_stroke_write, self.level_new,
+                                 self.level_make_start)
         self.fields.clear()
         self.names.clear()
         self.title()
+        if model.get("bad_ids"):
+            ids = ", ".join(model["bad_ids"])
+            self.statusBar().showMessage(
+                f"levels.yaml: {ids} — not a snake_case id; the build refuses the "
+                "whole file (so Play keeps the last good build). Rename the key "
+                "on the Levels tab.", 15000)
+            LOG.warning("level", file="levels.yaml",
+                        detail=f"non-snake_case key(s): {ids}")
         if model["bad"]:
             n = len(model["bad"])
             lid, r, c, ch = model["bad"][0]
@@ -563,6 +604,48 @@ class LevelMixin:
         idx = self.level_view.pick.findData(lid)
         if idx >= 0:
             self.level_view.pick.setCurrentIndex(idx)
+
+    def level_make_start(self):
+        """Make start level (the VE2 bug's fix): the game loads the FIRST
+        level in levels.yaml (the starter's game code reads the file's
+        first entry — 'which level plays' is game code's pick, made
+        data-addressable), so this moves the selected level to the top
+        of the file — ONE undoable write, the header comment and every
+        entry preserved (a delete-and-reinsert keeps the map's own
+        comments; the suite round-trips the saved text)."""
+        d = self.level_doc()
+        if d is None or not isinstance(d.data, dict):
+            return
+        lv = self.level_view.current_level()
+        if lv is None:
+            return
+        sel = lv["id"]
+        keys = [k for k in d.data.keys()]
+        if sel not in keys:
+            return
+        if keys[0] == sel:
+            self.statusBar().showMessage(
+                f"'{sel}' is already the start level — the game loads the first "
+                "level in levels.yaml.", 8000)
+            return
+        entries = [(k, d.data[k]) for k in keys]
+        d.remember()
+        for k in keys:
+            del d.data[k]
+        d.data[sel] = next(v for kk, v in entries if kk == sel)
+        for k, v in entries:
+            if k != sel:
+                d.data[k] = v
+        self.title()
+        LOG.info("level", file="levels.yaml",
+                 detail=f"made {sel} the start level (moved to the top of the file)")
+        self.statusBar().showMessage(
+            f"{sel} is now the start level — Save all, Build, and Play shows it "
+            "(the game loads the first level in levels.yaml).", 12000)
+        self.fill_level()
+        i = self.level_view.pick.findData(sel)
+        if i >= 0:
+            self.level_view.pick.setCurrentIndex(i)
 
     def level_write(self, m):
         """One dragged entity lands: write its x/y back into entities.yaml

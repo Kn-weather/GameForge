@@ -149,6 +149,16 @@ class BuildMixin:
         lines from the parser). 0.9: a manifest failure names a KEY, not a
         line — land on that key in the Assets page instead."""
         name = Path(filename).name
+        if (getattr(self, "packs_ok", False) and name == "ai_packs.yaml"):
+            m = re.search(r"ai_packs\.ya?ml:\s*([a-z0-9_]+)(?::\s*'([^']+)')?",
+                          self.out.toPlainText())
+            if m:
+                self.goto_packs(m.group(1), m.group(2))
+                self.statusBar().showMessage(
+                    f"Jumped to {m.group(1)}" +
+                    (f"'s behavior '{m.group(2)}'" if m.group(2) else "") +
+                    " on the Packs tab — see the output panel.", 8000)
+                return
         if (getattr(self, "assets_ok", False) and name in ("graphics.yaml", "audio.yaml")):
             m = re.search(r"(?:graphics|audio)\.ya?ml:\s*([a-z0-9_]+):", self.out.toPlainText())
             if m:
@@ -183,4 +193,19 @@ class BuildMixin:
             target = (self.folder / target).resolve()
         if not target.is_file():
             return QMessageBox.warning(self, "Play", f"Can't find {target}.\nBuild the game first?")
+        # the VE2 bug's other half: a stale build plays old data silently —
+        # when any settings file is newer than the game file, say so.
+        newest = 0.0
+        try:
+            if self.folder:
+                newest = max((f.stat().st_mtime for f in Path(self.folder).glob("*.yaml")
+                              if f.is_file()), default=0.0)
+        except OSError:
+            pass
+        if newest > target.stat().st_mtime:
+            if QMessageBox.question(self, "Play",
+                    f"{target.name} is older than your latest settings changes — "
+                    "it may not show them.\n\nBuild first, or Play anyway?") \
+                    != QMessageBox.Yes:
+                return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(target)))

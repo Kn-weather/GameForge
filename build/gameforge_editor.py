@@ -5,7 +5,7 @@ add / duplicate / delete, add / delete field, undo and redo, copy and
 paste, new files and Save As copies, Open folder and Reload — and the
 file-safety trio: back up before every save, save byte-faithfully (never a
 stray .tmp), restore a backup."""
-import copy, hashlib, shutil
+import copy, hashlib, re, shutil
 from datetime import datetime
 from pathlib import Path
 from ruamel.yaml.scalarstring import SingleQuotedScalarString
@@ -15,11 +15,12 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog,
                                QInputDialog, QLineEdit, QMessageBox,
                                QPlainTextEdit, QTextEdit, QTreeWidgetItem)
 from gameforge_core import (BACKUPS, CONFIG, HOME, REF_RX, LOOSE_REF_RX, Doc,
-                            Profile, blank, convert, display, dump, is_group,
+                            Profile, blank, convert, display, dump, is_group, yaml,
                             label_of, lookup, ref_of, resolve_ref, check_refs,
                             used)
 from gameforge_level import level_model
 from gameforge_anim import anim_model
+from gameforge_packs import pack_model
 from gameforge_log import LOG
 
 class Combo(QComboBox):
@@ -47,6 +48,15 @@ class EditorMixin:
         self.folder = folder; self.docs = [Doc(p) for p in self.files()]
         self.sweep_tmp()
         self.profile = Profile(folder)
+        # AP2 (the VE2 bug's lesson): a format-2 project's build refuses
+        # any non-snake_case key - the editor gates the ids it creates
+        # (insert) so a refused build can never surprise Play again.
+        self.format2 = False
+        try:
+            pf = yaml.load((folder.parent / "project.yaml").read_text(encoding="utf-8"))
+            self.format2 = isinstance(pf, dict) and pf.get("format") == 2
+        except (OSError, AttributeError):
+            pass
         if self.profile.load_error:         # 0.9.1 (W10): a damaged profile is no longer silent
             self.statusBar().showMessage("The saved Project settings could not be read — defaults are in use (Debug, F12, has the details).", 10000)
             LOG.warning("profile", file=self.profile.path.name, detail=self.profile.load_error)
@@ -112,6 +122,12 @@ class EditorMixin:
         self.anim_ok = self.anim_doc() is not None and bool(an_model["families"])
         if self.anim_ok:
             self.tabs.addTab("Animation")
+        # AP2 (plan v4): the Packs tab - a creature's brain authored as
+        # behavior phrases, in priority order
+        pk_model = pack_model({x.path.name: x.data for x in self.docs if not x.error})
+        self.packs_ok = self.packs_doc() is not None and bool(pk_model["packs"])
+        if self.packs_ok:
+            self.tabs.addTab("Packs")
         self.tabs.blockSignals(False); self.fill_list()
         try:
             HOME.mkdir(exist_ok=True); CONFIG.write_text(str(folder.resolve()), encoding="utf-8")
@@ -182,9 +198,12 @@ class EditorMixin:
             self.leave_level()                       # VE1: restore the YAML chrome
         if self.anim_view.isVisible() and not self.on_anim():
             self.leave_anim()                        # VE3: restore the YAML chrome
+        if self.packs_view.isVisible() and not self.on_packs():
+            self.leave_packs()                       # AP2: restore the YAML chrome
         if self.on_layout(): return self.fill_layout()
         if self.on_level(): return self.fill_level()
         if self.on_anim(): return self.fill_anim()
+        if self.on_packs(): return self.fill_packs()
         if self.on_assets(): return self.fill_assets(select=select)
         select = select if select is not None else self.key()
         d = self.doc(); self.fields.clear()
@@ -218,7 +237,7 @@ class EditorMixin:
 
     def show_entity(self, *_):
         self.fields.clear(); self.refs = []
-        if self.on_layout() or self.on_level() or self.on_anim(): return   # G5/VE1/VE3: a canvas owns its tab
+        if self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return   # G5/VE1/VE3/AP2: a canvas owns its tab
         if self.on_assets(): return self.show_asset()
         d, path = self.doc(), self.key()
         if d is None or path is None: return
@@ -335,7 +354,7 @@ class EditorMixin:
         QTimer.singleShot(0, self.show_entity); self.title()
     def add_field(self):
         self.commit()
-        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim(): return self.assets_only("Add field")
+        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return self.assets_only("Add field")
         if self.key() is None or (self.key() == self.group()):
             return QMessageBox.information(self, "Add field", "Pick an entry on the left first.")
         target = lookup(self.doc().data, self.key())
@@ -365,7 +384,7 @@ class EditorMixin:
         self.refresh()
     def delete_field(self):
         self.commit()                      # 0.9.1 (D2)
-        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim(): return self.assets_only("Delete field")
+        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return self.assets_only("Delete field")
         ref = self.selected()
         if not ref: return
         box, k = ref
@@ -385,6 +404,11 @@ class EditorMixin:
         name = name.strip()
         if not ok: return
         if not name or name in box: return QMessageBox.warning(self, "Not added", "The ID is empty or already used.")
+        if getattr(self, "format2", False) and not re.fullmatch(r"[a-z][a-z0-9_]*", name):
+            return QMessageBox.warning(self, "Not added",
+                f"'{name}' is not a snake_case id (lowercase letters, digits, _) — "
+                "this project's build refuses any other key, so the whole build "
+                "would fail and Play would keep showing the last good one.")
         d.remember()
         if isinstance(value, dict):
             try: value.lc.line = value.lc.col = None   # a copied entry has no file position yet
@@ -394,14 +418,14 @@ class EditorMixin:
     def add(self):
         self.commit()
         if self.on_assets(): return self.add_asset_key()
-        if self.on_layout() or self.on_level() or self.on_anim(): return self.assets_only("Add entity")
+        if self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return self.assets_only("Add entity")
         d = self.doc()
         if not d or d.error: return
         group = self.group()
         self.insert(group, blank(next(iter(d.data[group[0]].values()))) if group else {"name": ""})
     def duplicate(self):
         self.commit()
-        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim(): return self.assets_only("Duplicate")
+        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return self.assets_only("Duplicate")
         if self.key():
             suggest = self.key()[-1] + "_copy"; n = 2
             box = lookup(self.doc().data, self.key()[:-1])
@@ -409,7 +433,7 @@ class EditorMixin:
             self.insert(self.key()[:-1], copy.deepcopy(lookup(self.doc().data, self.key())), suggest)
     def delete(self):
         self.commit()                      # 0.9.1 (D2)
-        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim(): return self.assets_only("Delete")
+        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return self.assets_only("Delete")
         path = self.key()
         if not path or QMessageBox.question(self, "Delete", f"Delete {path[-1]} and everything in it? Other entries that use this ID are not updated.") != QMessageBox.Yes: return
         d = self.doc(); d.remember(); del lookup(d.data, path[:-1])[path[-1]]; self.fill_list()
@@ -432,6 +456,12 @@ class EditorMixin:
             if d and d.undo:
                 d.redo.append(copy.deepcopy(d.data)); d.data = d.undo.pop()
                 self.fill_anim()
+            return
+        if self.on_packs():                            # AP2: one doc - ai_packs.yaml
+            d = self.packs_doc()
+            if d and d.undo:
+                d.redo.append(copy.deepcopy(d.data)); d.data = d.undo.pop()
+                self.fill_packs()
             return
         if self.on_assets():
             trio = self.asset_docs()
@@ -467,6 +497,12 @@ class EditorMixin:
                 d.undo.append(copy.deepcopy(d.data)); d.data = d.redo.pop()
                 self.fill_anim()
             return
+        if self.on_packs():                            # AP2: one doc - ai_packs.yaml
+            d = self.packs_doc()
+            if d and d.redo:
+                d.undo.append(copy.deepcopy(d.data)); d.data = d.redo.pop()
+                self.fill_packs()
+            return
         if self.on_assets():
             trio = self.asset_docs()
             d = self.last_asset_doc
@@ -488,7 +524,7 @@ class EditorMixin:
     def copy(self):
         if self.text_focus(): return                    # let the text edit copy text
         self.commit()
-        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim(): return self.assets_only("Copy")
+        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return self.assets_only("Copy")
         ref, path = self.selected(), self.key()
         if ref:
             box, k = ref
@@ -505,7 +541,7 @@ class EditorMixin:
     def paste(self):
         if self.text_focus(): return                    # let the text edit paste text
         self.commit()
-        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim(): return self.assets_only("Paste")
+        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return self.assets_only("Paste")
         d = self.doc()
         if not d or d.error: return
         if not self.clip:

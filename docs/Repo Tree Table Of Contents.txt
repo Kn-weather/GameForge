@@ -1,5 +1,5 @@
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-GAMEFORGE · 0.10.6 · REPO TREE TABLE OF CONTENTS
+GAMEFORGE · 0.10.7 · REPO TREE TABLE OF CONTENTS
 GameForge is the owner's no-code desktop editor (PySide6 + ruamel.yaml) for the
 YAML data + the asset manifests of CRITICAL ELEMENTS: ROGUE TYRANTS — and for any
 folder of block-style YAML data. This is its repository table of contents: every
@@ -18,7 +18,7 @@ in the repo so the packaged .exe is always one clone away. Transient caches
 ══════════════════════════════════════════════════════════════════════════════════════════════════
 PATH                                                                WHAT LIVES HERE
 AI_CODER.md                                                         the guide for AI coding assistants working via GameForge
-CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.10.6)
+CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.10.7)
 DELETE.txt                                                          the strays this delivery retires - this one: nothing (the sheet
                                                                     ships so the extract-and-commit step reads the same every time)
 GameForge.exe                                                       the packaged Windows executable (PyInstaller onefile) — the root
@@ -41,7 +41,7 @@ requirements.txt                                                    the tested d
 pytest.ini                                                          the test suite's config, at the repo root so `python -m pytest`
                                                                     finds testpaths and -x — returned to the root at 0.9.4 (the
                                                                     reorganization had moved it into build/, where pytest never looks)
-version.txt                                                         the current version stamp (v0.10.6)
+version.txt                                                         the current version stamp (v0.10.7)
 .github/workflows/                                                  the repo's CI/CD (GFW7, 0.9.16)
 .github/workflows/deploy-web.yml                                    the GameForge Web deployment — GitHub's
                                                                     branch deployment only offers root or
@@ -99,6 +99,11 @@ build/gameforge_level.py                                            the Level ta
                                                                     undoable write), places entities by click, and New level...
                                                                     creates a paintable empty level - whole levels built without
                                                                     code; only levels.yaml and entities.yaml are ever written
+build/gameforge_packs.py                                            the Packs tab (AP2, 0.10.7) - a creature's brain authored as behavior
+                                                                    phrases, in priority order: the drag-to-reorder list (one write per
+                                                                    move), the parameter form (the closed grammar: behavior, teams, the
+                                                                    number parameters, the condition dropdown), New behavior.../New
+                                                                    pack..., the used-by reverse lookup, and only ai_packs.yaml written
 build/gameforge_log.py                                              the observability pair (0.9.1): the error log (Log / LOG), the hooks
                                                                     that capture unhandled exceptions, thread errors and Qt warnings,
                                                                     and the Debug window
@@ -287,6 +292,8 @@ docs/Patch Notes/v0.10.5_PATCH_NOTES.md                             the 0.10.5 V
                                                                     New level..., the single-undo stroke
 docs/Patch Notes/v0.10.6_PATCH_NOTES.md                             the 0.10.6 VE3 release notes - the Animation tab, the scrub preview,
                                                                     New clip..., the done-when played in the built game
+docs/Patch Notes/v0.10.7_PATCH_NOTES.md                             the 0.10.7 release notes - the VE2 plays-as-built fix (Make start
+                                                                    level, the id gate, the stale-Play warning) + the Packs tab (AP2)
                                                                     the guardrails
                                                                     test, the creatures in the starter
                                                                     catalog born validated, the knight walks
@@ -329,6 +336,11 @@ tests/test_s0.py                                                    the S0 suite
 tests/test_newgame.py                                               the New Game wizard + AI Game Maker suite (0.9.6) —
                                                                     the bank, both generated documents, the project
                                                                     layout, the wizard and the flows, headless
+tests/test_ap2.py                                                   the AP2 suite (0.10.7) - the tab reflects the packs, the reorder
+                                                                    round-trip (a real drag, ONE undo, the dialect, --check), the form
+                                                                    (parse/write/refused-when-invalid), New pack..., the linked ai:
+                                                                    drop-down, the build-error jump, and the pet done-when (browser-,
+                                                                    gated: entity + sprite + pack, Build, Play)
 tests/test_engine.py                                                the G2 engine suite - the dialect, refs, tokens,
                                                                     assets (each failure mode names its key) and the
                                                                     wizard-made project through the real builder
@@ -511,6 +523,9 @@ version/v0.10.4/gameforge-ve2-0.10.4-preupdate.zip                  the zip that
 version/v0.10.5/                                                    the pre-update backup of the 0.10.6 VE3 delivery (the 0.10.5
                                                                     copies of exactly the files it replaces - the rollback point)
 version/v0.10.5/gameforge-ve3-0.10.5-preupdate.zip                  the zip that holds those 0.10.5 copies
+version/v0.10.6/                                                    the pre-update backup of the 0.10.7 AP2 delivery (the 0.10.6
+                                                                    copies of exactly the files it replaces - the rollback point)
+version/v0.10.6/gameforge-ap2-0.10.6-preupdate.zip                  the zip that holds those 0.10.6 copies
 web/                                                                the GameForge Web static site (GFW2+GFW4,
                                                                     0.9.14): no framework, no build step, no
                                                                     backend — the New Game interview + the
@@ -561,6 +576,6 @@ web/assets/base-project.manifest.json                               the package'
                                                                     the save-key template, build date, SHA-256,
                                                                     file count
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-207 paths mapped (171 files, 36 folders) — hand-maintained: update this map in the
-same commit that changes the tree · GameForge 0.10.6 · 2027-01-02
+212 paths mapped (175 files, 37 folders) — hand-maintained: update this map in the
+same commit that changes the tree · GameForge 0.10.7 · 2027-01-02
 ══════════════════════════════════════════════════════════════════════════════════════════════════
