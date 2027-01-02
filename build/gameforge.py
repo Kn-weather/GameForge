@@ -369,6 +369,41 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      gated on both engines; the reorder -> YAML round-trip is
      covered the way the Layout tab's line-drag is. Census: 296
      core + 5 real-data.
+0.10.8 (VE4, the L option, plan v4): the play turnaround - the game
+     plays INSIDE the app. The owner took the heavyweight option
+     deliberately: an embedded QtWebEngine panel (build/
+     gameforge_play.py, the tab after Packs, appearing when
+     QtWebEngine is installed and a play file is set) loads the built
+     game file; Play (Ctrl+P) switches to it, the view takes the
+     keyboard, Reload re-loads, Open outside keeps the pre-VE4
+     behavior one click away. The panel's browser profile is named
+     and persistent with its storage under GameForge's own user
+     folder - game saves survive restarts, uninstall is one folder.
+     Without QtWebEngine the tab never appears and Play opens
+     externally (the app works everywhere). Auto-build on Save all
+     (the plan's S baseline, folded in): a per-project opt-in
+     (the Project dialog's checkbox, stored in the profile file
+     outside the game folder) - Save all spawns the build
+     immediately (a busy build is a status note, never a dialog),
+     so edit -> Save all -> Play shows the fresh build, one
+     keystroke cycle. The stale-build warning still fires before
+     anything loads. Honesty split: headless, the panel LOADS,
+     BOOTS the game (STARTER, the knight, DATA answer JavaScript)
+     and shows the fresh build after the auto-build - machine-
+     proven; the ANIMATION is NOT VERIFIED headless (engine Loop
+     is rAF-driven; Chromium suspends rAF for unexposed pages - a
+     visible desktop window runs at full rate; the owner's pass).
+     The exe gains QtWebEngine's Chromium (~100 MB+ - the plan's
+     named, measured decision): GameForge.spec names the modules;
+     the exe build itself is NOT VERIFIED (the verified Windows
+     release remains v0.9.16's exe). The owner's VE2 retried pass
+     made test_copy the start level (the done-when, verified) and
+     dragged the flag into the sky again - the repo's reference
+     game keeps its reach-the-flag loop (the flag restored to the
+     ground), and the suite's fixtures now pin BOTH the start
+     level and the entity positions in their throwaway copies: no
+     test depends on where the owner last dragged something.
+     Census: 306 core + 5 real-data.
 """
 
 import sys

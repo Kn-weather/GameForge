@@ -1,5 +1,5 @@
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-GAMEFORGE · 0.10.7 · REPO TREE TABLE OF CONTENTS
+GAMEFORGE · 0.10.8 · REPO TREE TABLE OF CONTENTS
 GameForge is the owner's no-code desktop editor (PySide6 + ruamel.yaml) for the
 YAML data + the asset manifests of CRITICAL ELEMENTS: ROGUE TYRANTS — and for any
 folder of block-style YAML data. This is its repository table of contents: every
@@ -18,7 +18,7 @@ in the repo so the packaged .exe is always one clone away. Transient caches
 ══════════════════════════════════════════════════════════════════════════════════════════════════
 PATH                                                                WHAT LIVES HERE
 AI_CODER.md                                                         the guide for AI coding assistants working via GameForge
-CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.10.7)
+CHANGELOG.md                                                        GameForge's own version history (0.5 … 0.10.8)
 DELETE.txt                                                          the strays this delivery retires - this one: nothing (the sheet
                                                                     ships so the extract-and-commit step reads the same every time)
 GameForge.exe                                                       the packaged Windows executable (PyInstaller onefile) — the root
@@ -41,7 +41,7 @@ requirements.txt                                                    the tested d
 pytest.ini                                                          the test suite's config, at the repo root so `python -m pytest`
                                                                     finds testpaths and -x — returned to the root at 0.9.4 (the
                                                                     reorganization had moved it into build/, where pytest never looks)
-version.txt                                                         the current version stamp (v0.10.7)
+version.txt                                                         the current version stamp (v0.10.8)
 .github/workflows/                                                  the repo's CI/CD (GFW7, 0.9.16)
 .github/workflows/deploy-web.yml                                    the GameForge Web deployment — GitHub's
                                                                     branch deployment only offers root or
@@ -117,6 +117,11 @@ build/gameforge_newgame.py                                          the New game
                                                                     multi-line name is one line before it
                                                                     reaches anything) + build_project_yaml()
                                                                     extracted for the parity fixtures
+build/gameforge_play.py                                             the Play tab (VE4-L, 0.10.8) - the game plays inside the app: the lazy
+                                                                    embedded QtWebEngine view (a persistent profile under GameForge's own
+                                                                    user folder), Reload / Open outside, the stale-build warning kept, and
+                                                                    the no-QtWebEngine fallback (Play opens externally); auto-build on
+                                                                    Save all rides the Project dialog's opt-in
 build/gameforge_window.py                                           the Main window — the menu bar (0.9.9: File/Edit/Assets/Game/View/Help,
                                                                     every action one shared QAction) + the slim loop toolbar, the tabs,
                                                                     the splitter, the output dock, the discard guard; assembles the
@@ -294,6 +299,8 @@ docs/Patch Notes/v0.10.6_PATCH_NOTES.md                             the 0.10.6 V
                                                                     New clip..., the done-when played in the built game
 docs/Patch Notes/v0.10.7_PATCH_NOTES.md                             the 0.10.7 release notes - the VE2 plays-as-built fix (Make start
                                                                     level, the id gate, the stale-Play warning) + the Packs tab (AP2)
+docs/Patch Notes/v0.10.8_PATCH_NOTES.md                             the 0.10.8 release notes - the embedded play panel + auto-build, the
+                                                                    VE2 pass recorded, the honest NOT VERIFIED halves
                                                                     the guardrails
                                                                     test, the creatures in the starter
                                                                     catalog born validated, the knight walks
@@ -438,6 +445,12 @@ tests/test_ve3.py                                                   the VE3 suit
                                                                     delete is confirmed and undoable, the one-sheet guardrail, and the
                                                                     browser-gated done-when (the authored clip plays in the built game,
                                                                     both engines)
+tests/test_ve4.py                                                   the VE4 suite (0.10.8) - auto-build on Save all (off by default, the
+                                                                    fresh game when opted in, a busy build is a note, the opt-in persists),
+                                                                    the panel (the tab appears, Play loads + boots the game inside, the
+                                                                    stale warning fires first, the turnaround loop shows the FRESH build,
+                                                                    Reload/Open outside, the fallback without QtWebEngine, the storage
+                                                                    under GameForge's folder) - gameplay animation NOT VERIFIED headless
 tools/                                                              the maintainer tooling (GFW1, 0.9.12)
 tools/export_questionnaire.py                                       writes shared/new_game_questions.json from the
                                                                     Python bank — the bank is the authority, the
@@ -526,6 +539,9 @@ version/v0.10.5/gameforge-ve3-0.10.5-preupdate.zip                  the zip that
 version/v0.10.6/                                                    the pre-update backup of the 0.10.7 AP2 delivery (the 0.10.6
                                                                     copies of exactly the files it replaces - the rollback point)
 version/v0.10.6/gameforge-ap2-0.10.6-preupdate.zip                  the zip that holds those 0.10.6 copies
+version/v0.10.7/                                                    the pre-update backup of the 0.10.8 VE4 delivery (the 0.10.7
+                                                                    copies of exactly the files it replaces - the rollback point)
+version/v0.10.7/gameforge-ve4-0.10.7-preupdate.zip                  the zip that holds those 0.10.7 copies
 web/                                                                the GameForge Web static site (GFW2+GFW4,
                                                                     0.9.14): no framework, no build step, no
                                                                     backend — the New Game interview + the
@@ -576,6 +592,6 @@ web/assets/base-project.manifest.json                               the package'
                                                                     the save-key template, build date, SHA-256,
                                                                     file count
 ══════════════════════════════════════════════════════════════════════════════════════════════════
-212 paths mapped (175 files, 37 folders) — hand-maintained: update this map in the
-same commit that changes the tree · GameForge 0.10.7 · 2027-01-02
+217 paths mapped (178 files, 38 folders) — hand-maintained: update this map in the
+same commit that changes the tree · GameForge 0.10.8 · 2027-01-02
 ══════════════════════════════════════════════════════════════════════════════════════════════════

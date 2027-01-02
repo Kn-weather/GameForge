@@ -18,7 +18,7 @@ BACKUPS = Path.home() / "GameForgeBackups"
 CONFIG = HOME / "config.yaml"
 PROFILES = HOME / "profiles"
 LOGS = HOME / "logs"
-APP_VERSION = "0.10.7"
+APP_VERSION = "0.10.8"
 
 # ── the {dotted.ref} dialect: some games read bare refs as values ───────────
 REF_RX = re.compile(r"\{([a-z0-9_]+(?:\.[a-z0-9_]+){2})\}")
@@ -187,6 +187,7 @@ class Profile:
         self.tag = hashlib.sha1(str(folder.resolve()).encode()).hexdigest()[:6]
         self.path = PROFILES / f"{folder.name}-{self.tag}.yaml"
         self.game, self.build_cmd, self.build_dir, self.play, self.enums, self.labels = "", "", "", "", {}, {}
+        self.auto_build = False              # VE4: opt-in — Save all builds too
         self.detect()
         self.load()
     def detect(self):
@@ -220,12 +221,14 @@ class Profile:
                 if d.get(k): setattr(self, k, str(d[k]))
             if isinstance(d.get("enums"), dict): self.enums = d["enums"]
             if isinstance(d.get("labels"), dict): self.labels = d["labels"]
+            self.auto_build = bool(d.get("auto_build"))   # VE4
         except Exception as e:
             self.load_error = str(e)      # W10: a damaged profile is reported, not silent
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         out = io.StringIO(); yaml.dump({"game": self.game, "build_cmd": self.build_cmd,
             "build_dir": self.build_dir, "play": self.play,
+            "auto_build": self.auto_build,
             "enums": self.enums or {}, "labels": self.labels or {}}, out)
         self.path.write_text(out.getvalue(), encoding="utf-8")
     def label_fields(self, doc):

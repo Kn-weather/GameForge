@@ -101,7 +101,9 @@ class TestAssetsDecoupled:
         root, s = engine_project(tmp_path)             # audio.yaml only — the Test Game shape
         win.load(s); app.processEvents()
         assert win.assets_ok
-        assert win.tabs.tabText(win.tabs.count() - 1) == "Assets"
+        names = [win.tabs.tabText(i) for i in range(win.tabs.count())]
+        assert "Assets" in names                    # (a play file earns the
+        assert names[-1] == "Play"                  # VE4 panel tab after it)
         win.tabs.setCurrentIndex(len(win.docs)); app.processEvents()
         caps = tree_caps(win)
         assert any("Audio · music (1)" in c for c in caps)

@@ -22,9 +22,10 @@ from gameforge_layout import LayoutMixin, StageView
 from gameforge_level import LevelMixin, LevelView
 from gameforge_anim import AnimMixin, AnimView
 from gameforge_packs import PackMixin, PackView
+from gameforge_play import PlayMixin, PlayView
 
 
-class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, LayoutMixin, LevelMixin, AnimMixin, PackMixin, QMainWindow):
+class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, LayoutMixin, LevelMixin, AnimMixin, PackMixin, PlayMixin, QMainWindow):
     """The GameForge window: one tab per file, one entry per top-level key,
     the Assets tab when the game's manifests are present."""
 
@@ -37,6 +38,7 @@ class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, LayoutMixin, Leve
         self.level_ok = False           # VE1: the world layer's Level tab
         self.anim_ok = False            # VE3: the sprite catalog's Animation tab
         self.packs_ok = False           # AP2: the brains' Packs tab
+        self.play_ok = False            # VE4-L: the embedded play panel
         self.debug_win = None
         self.resize(1100, 700)
         self.search = QLineEdit(placeholderText="Search this tab"); self.search.textChanged.connect(self.fill_list)
@@ -55,6 +57,8 @@ class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, LayoutMixin, Leve
         layout.addWidget(self.anim_view)
         self.packs_view = PackView(); self.packs_view.hide()
         layout.addWidget(self.packs_view)
+        self.play_view = PlayView(); self.play_view.hide()
+        layout.addWidget(self.play_view)
         self.setCentralWidget(box)
         self.out = QPlainTextEdit(readOnly=True)
         self.outd = QDockWidget("Build output", self); self.outd.setWidget(self.out)
@@ -156,7 +160,8 @@ class Main(EditorMixin, AssetsMixin, BuildMixin, NewGameMixin, LayoutMixin, Leve
         self.setWindowTitle(f"GameForge{game} - {self.folder or 'no folder open'}{star}")
         if self.tabs.count() == len(self.docs) + (1 if self.assets_ok else 0) \
                 + (1 if self.layout_ok else 0) + (1 if self.level_ok else 0) \
-                + (1 if self.anim_ok else 0) + (1 if self.packs_ok else 0):
+                + (1 if self.anim_ok else 0) + (1 if self.packs_ok else 0) \
+                + (1 if self.play_ok else 0):
             for i, d in enumerate(self.docs):
                 self.tabs.setTabText(i, d.path.stem.replace("_", " ").title() + (" (error)" if d.error else "") + (" *" if d.dirty() else ""))
     def doc(self):

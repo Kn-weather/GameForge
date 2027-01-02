@@ -21,6 +21,7 @@ from gameforge_core import (BACKUPS, CONFIG, HOME, REF_RX, LOOSE_REF_RX, Doc,
 from gameforge_level import level_model
 from gameforge_anim import anim_model
 from gameforge_packs import pack_model
+from gameforge_play import PLAY_AVAILABLE
 from gameforge_log import LOG
 
 class Combo(QComboBox):
@@ -128,6 +129,11 @@ class EditorMixin:
         self.packs_ok = self.packs_doc() is not None and bool(pk_model["packs"])
         if self.packs_ok:
             self.tabs.addTab("Packs")
+        # VE4-L (plan v4): the embedded play panel — the game plays inside
+        # the app (needs QtWebEngine AND a play file)
+        self.play_ok = PLAY_AVAILABLE and bool((self.profile.play or "").strip())
+        if self.play_ok:
+            self.tabs.addTab("Play")
         self.tabs.blockSignals(False); self.fill_list()
         try:
             HOME.mkdir(exist_ok=True); CONFIG.write_text(str(folder.resolve()), encoding="utf-8")
@@ -200,10 +206,13 @@ class EditorMixin:
             self.leave_anim()                        # VE3: restore the YAML chrome
         if self.packs_view.isVisible() and not self.on_packs():
             self.leave_packs()                       # AP2: restore the YAML chrome
+        if self.play_view.isVisible() and not self.on_play():
+            self.leave_play()                        # VE4: restore the YAML chrome
         if self.on_layout(): return self.fill_layout()
         if self.on_level(): return self.fill_level()
         if self.on_anim(): return self.fill_anim()
         if self.on_packs(): return self.fill_packs()
+        if self.on_play(): return self.fill_play()
         if self.on_assets(): return self.fill_assets(select=select)
         select = select if select is not None else self.key()
         d = self.doc(); self.fields.clear()
@@ -237,7 +246,7 @@ class EditorMixin:
 
     def show_entity(self, *_):
         self.fields.clear(); self.refs = []
-        if self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return   # G5/VE1/VE3/AP2: a canvas owns its tab
+        if self.on_layout() or self.on_level() or self.on_anim() or self.on_packs() or self.on_play(): return   # G5/VE1/VE3/AP2/VE4: a canvas owns its tab
         if self.on_assets(): return self.show_asset()
         d, path = self.doc(), self.key()
         if d is None or path is None: return
@@ -354,7 +363,7 @@ class EditorMixin:
         QTimer.singleShot(0, self.show_entity); self.title()
     def add_field(self):
         self.commit()
-        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return self.assets_only("Add field")
+        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs() or self.on_play(): return self.assets_only("Add field")
         if self.key() is None or (self.key() == self.group()):
             return QMessageBox.information(self, "Add field", "Pick an entry on the left first.")
         target = lookup(self.doc().data, self.key())
@@ -384,7 +393,7 @@ class EditorMixin:
         self.refresh()
     def delete_field(self):
         self.commit()                      # 0.9.1 (D2)
-        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return self.assets_only("Delete field")
+        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs() or self.on_play(): return self.assets_only("Delete field")
         ref = self.selected()
         if not ref: return
         box, k = ref
@@ -418,14 +427,14 @@ class EditorMixin:
     def add(self):
         self.commit()
         if self.on_assets(): return self.add_asset_key()
-        if self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return self.assets_only("Add entity")
+        if self.on_layout() or self.on_level() or self.on_anim() or self.on_packs() or self.on_play(): return self.assets_only("Add entity")
         d = self.doc()
         if not d or d.error: return
         group = self.group()
         self.insert(group, blank(next(iter(d.data[group[0]].values()))) if group else {"name": ""})
     def duplicate(self):
         self.commit()
-        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return self.assets_only("Duplicate")
+        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs() or self.on_play(): return self.assets_only("Duplicate")
         if self.key():
             suggest = self.key()[-1] + "_copy"; n = 2
             box = lookup(self.doc().data, self.key()[:-1])
@@ -433,7 +442,7 @@ class EditorMixin:
             self.insert(self.key()[:-1], copy.deepcopy(lookup(self.doc().data, self.key())), suggest)
     def delete(self):
         self.commit()                      # 0.9.1 (D2)
-        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return self.assets_only("Delete")
+        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs() or self.on_play(): return self.assets_only("Delete")
         path = self.key()
         if not path or QMessageBox.question(self, "Delete", f"Delete {path[-1]} and everything in it? Other entries that use this ID are not updated.") != QMessageBox.Yes: return
         d = self.doc(); d.remember(); del lookup(d.data, path[:-1])[path[-1]]; self.fill_list()
@@ -462,6 +471,8 @@ class EditorMixin:
             if d and d.undo:
                 d.redo.append(copy.deepcopy(d.data)); d.data = d.undo.pop()
                 self.fill_packs()
+            return
+        if self.on_play():                             # VE4: the panel edits nothing
             return
         if self.on_assets():
             trio = self.asset_docs()
@@ -503,6 +514,8 @@ class EditorMixin:
                 d.undo.append(copy.deepcopy(d.data)); d.data = d.redo.pop()
                 self.fill_packs()
             return
+        if self.on_play():                             # VE4: the panel edits nothing
+            return
         if self.on_assets():
             trio = self.asset_docs()
             d = self.last_asset_doc
@@ -524,7 +537,7 @@ class EditorMixin:
     def copy(self):
         if self.text_focus(): return                    # let the text edit copy text
         self.commit()
-        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return self.assets_only("Copy")
+        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs() or self.on_play(): return self.assets_only("Copy")
         ref, path = self.selected(), self.key()
         if ref:
             box, k = ref
@@ -541,7 +554,7 @@ class EditorMixin:
     def paste(self):
         if self.text_focus(): return                    # let the text edit paste text
         self.commit()
-        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs(): return self.assets_only("Paste")
+        if self.on_assets() or self.on_layout() or self.on_level() or self.on_anim() or self.on_packs() or self.on_play(): return self.assets_only("Paste")
         d = self.doc()
         if not d or d.error: return
         if not self.clip:
@@ -635,6 +648,8 @@ class EditorMixin:
                 d.clean, d.disk = text, d.path.read_bytes()
             self.statusBar().showMessage(f"Saved {len(dirty)} file(s). Backup made first.", 5000)
             LOG.info("save", detail=f"{len(dirty)} file(s)")
+            if getattr(self.profile, "auto_build", False):   # VE4: the opt-in —
+                self.auto_build_kick()                       # Save all builds too
         except OSError as e:
             QMessageBox.critical(self, "Save failed", str(e))
             LOG.error("save", detail=str(e))

@@ -37,7 +37,8 @@ def pf_copy(tmp_path):
     shutil.copytree(STARTER_PF, serve)
     if (serve / "index.html").exists():
         (serve / "index.html").unlink()
-    return serve
+    from util import make_start_first_steps, pin_reference_entities
+    return pin_reference_entities(make_start_first_steps(serve))
 
 
 def open_level_tab(win, app):
@@ -389,8 +390,9 @@ class TestThePlaysAsBuiltFix:
     def test_play_warns_when_the_build_is_stale(self, win, app, tmp_path, monkeypatch):
         """Play opens the game file without rebuilding — when a settings
         file is newer than the game file, it says so now (the owner's
-        'didn't update the index.html' half): No keeps the old build
-        closed, Yes opens it anyway."""
+        'didn't update the index.html' half). No keeps the old build
+        closed; Yes loads it anyway — since VE4-L, INSIDE the app's panel
+        (the external open is one click away on the panel)."""
         from PySide6.QtWidgets import QMessageBox
         import gameforge_build
         root = pf_copy(tmp_path)
@@ -408,11 +410,12 @@ class TestThePlaysAsBuiltFix:
         monkeypatch.setattr("gameforge_build.QMessageBox.question",
                             lambda *a, **k: (answers.append(1), QMessageBox.No)[1])
         win.play(); app.processEvents()
-        assert len(answers) == 1 and not opened       # warned, not opened
+        assert len(answers) == 1 and win.play_view.view is None   # warned, nothing loaded
         monkeypatch.setattr("gameforge_build.QMessageBox.question",
                             lambda *a, **k: QMessageBox.Yes)
         win.play(); app.processEvents()
-        assert len(opened) == 1 and opened[0].endswith("index.html")
+        assert str(win.play_view.game_path).endswith("index.html")  # loaded in-app
+        assert not opened                                            # not externally
 
 
 def _playwright():

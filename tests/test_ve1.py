@@ -39,7 +39,8 @@ def pf_copy(tmp_path):
     shutil.copytree(STARTER_PF, serve)
     if (serve / "index.html").exists():
         (serve / "index.html").unlink()
-    return serve
+    from util import make_start_first_steps, pin_reference_entities
+    return pin_reference_entities(make_start_first_steps(serve))
 
 
 def open_level_tab(win, app):
@@ -51,21 +52,22 @@ def open_level_tab(win, app):
 # ═══════════════════════════ the read path (pure) ══════════════════════════
 
 class TestTheModel:
-    def test_the_platformer_model(self):
+    def test_the_platformer_model(self, tmp_path):
         """The real sheets, through the pure read path: the levels with
         their size from tile_size, the four placed entities, the letter
         map. (0.10.7: the starter carries two levels — the owner's kept
         VE2 painting test beside first_steps.)"""
         import ruamel.yaml
         y = ruamel.yaml.YAML(typ="safe")
+        root = pf_copy(tmp_path)     # the pinned reference copy, not owner data
         data = {}
         for name in ("levels.yaml", "tiles.yaml", "entities.yaml"):
-            data[name] = y.load((STARTER_PF / "settings" / name).read_text(encoding="utf-8"))
+            data[name] = y.load((root / "settings" / name).read_text(encoding="utf-8"))
         m = level_model(data)
-        assert [x["id"] for x in m["levels"]] == ["first_steps", "test_copy"]
+        assert {x["id"] for x in m["levels"]} == {"first_steps", "test_copy"}
         assert m["bad_ids"] == []
-        lv = m["levels"][0]
-        assert lv["id"] == "first_steps" and lv["tile_size"] == 32
+        lv = next(x for x in m["levels"] if x["id"] == "first_steps")
+        assert lv["tile_size"] == 32
         assert lv["cols"] == 60 and len(lv["rows"]) == 22
         assert lv["w"] == 60 * 32 and lv["h"] == 22 * 32
         assert m["letter_tiles"] == {"G": "solid_grass", "S": "solid_stone"}
@@ -209,11 +211,16 @@ class TestTheLevelTab:
     def test_multiple_levels_pick_from_the_combo(self, win, app, tmp_path):
         root = pf_copy(tmp_path)
         lv = root / "settings" / "levels.yaml"
-        text = lv.read_text(encoding="utf-8")
-        i = text.find("\n\n# The owner's")           # a single-level base: the
-        if i > 0:                                     # starter's second level
-            text = text[:i] + "\n"                   # rides behind that comment
-        lv.write_text(text +
+        lines = lv.read_text(encoding="utf-8").splitlines(keepends=True)
+        from util import _block_bounds                 # a single-level base:
+        keys = [k for k, l in enumerate(lines)         # strip every level but
+                 if l and l[0].isalpha() and l.rstrip().endswith(":")]  # first_steps
+        keep = [k for k in keys if lines[k].startswith("first_steps:")]
+        assert keep, "first_steps must be in the fixture"
+        a, b = _block_bounds(lines, keep[0])
+        head_end = keys[0] if lines[keys[0]].startswith("first_steps:") else keys[0]
+        header = lines[:head_end]
+        lv.write_text("".join(header + lines[a:b]) +
                       "second:\n  name: 'Second'\n  tile_size: 32\n  rows: ['..', 'PP']\n",
                       encoding="utf-8")
         win.load(root / "settings"); app.processEvents()

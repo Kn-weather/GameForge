@@ -104,3 +104,65 @@ def spin(app, ms=15000):
 
 def status(win):
     return win.statusBar().currentMessage()
+
+
+def _block_bounds(lines, k):
+    """A top-level entry's span: from its key line down to the next
+    entry's key line, EXCLUDING the leading comments that belong to the
+    next entry (comments stick to the entry that follows them)."""
+    j = k + 1
+    while j < len(lines) and not (lines[j] and lines[j][0].isalpha()):
+        j += 1
+    while j - 1 > k and lines[j - 1].lstrip().startswith("#"):
+        j -= 1
+    if j - 1 > k and lines[j - 1].strip() == "":
+        j -= 1
+    return k, j
+
+
+def make_start_first_steps(serve):
+    """The suite's fixtures need the reference geometry (first_steps),
+    so every throwaway copy moves first_steps to the top of levels.yaml.
+    The REPO's start level is owner data - the owner's VE2 pass made
+    test_copy the start level (0.10.7, the feature working as designed) -
+    and no test may depend on that choice. Text-level, dialect-true: the
+    first_steps block moves above the file's first entry, the header
+    comment kept at the top, the following entry's comments kept with it."""
+    lv = serve / "settings" / "levels.yaml"
+    lines = lv.read_text(encoding="utf-8").splitlines(keepends=True)
+    keys = [k for k, l in enumerate(lines)
+            if l and l[0].isalpha() and l.rstrip().endswith(":")]
+    if not keys or lines[keys[0]].startswith("first_steps:"):
+        return serve                       # already first (or nothing to do)
+    fs = next((k for k in keys if lines[k].startswith("first_steps:")), None)
+    if fs is None:
+        return serve                       # no first_steps to promote
+    a, b = _block_bounds(lines, fs)
+    block = lines[a:b]
+    rest = lines[:a] + lines[b:]
+    head = keys[0] if keys[0] < fs else keys[0] - (b - a)   # the first key, after removal
+    out = rest[:head] + ["\n"] + block + rest[head:]
+    lv.write_text("".join(out), encoding="utf-8")
+    return serve
+
+
+# The reference geometry (the v0.10.6 layout): the suite's fixtures pin it
+# in their throwaway copies, the same way they pin the start level - the
+# owner's entity drags are real data (their VE2 passes moved the flag),
+# and no test may depend on where the owner last dragged something.
+REFERENCE_ENTITIES = {"knight": (64, 544), "flag": (1792, 576),
+                      "pet_slime": (224, 576), "wild_slime": (1180, 576)}
+
+
+def pin_reference_entities(serve):
+    """Rewrite the copy's entities.yaml x/y to the reference layout,
+    through the editor's own dialect writer (comments and quotes kept)."""
+    from gameforge_core import yaml, dump
+    path = serve / "settings" / "entities.yaml"
+    data = yaml.load(path.read_text(encoding="utf-8"))
+    for eid, (x, y) in REFERENCE_ENTITIES.items():
+        if isinstance(data, dict) and isinstance(data.get(eid), dict):
+            data[eid]["x"] = x
+            data[eid]["y"] = y
+    path.write_text(dump(data), encoding="utf-8")
+    return serve

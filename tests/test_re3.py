@@ -44,7 +44,8 @@ def pf_copy(tmp_path):
     shutil.copytree(STARTER_PF, serve)
     if (serve / "index.html").exists():
         (serve / "index.html").unlink()
-    return serve
+    from util import make_start_first_steps, pin_reference_entities
+    return pin_reference_entities(make_start_first_steps(serve))
 
 
 # ═══════════════════════ sprites.yaml clip validation ═════════════════════

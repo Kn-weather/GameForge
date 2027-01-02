@@ -21,6 +21,11 @@ if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ:
     os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(_pb)
 _HOME = Path(os.environ.get("GF_TEST_HOME") or tempfile.mkdtemp(prefix="gf-tests-home-"))
 os.environ["HOME"] = str(_HOME)          # Path.home() honours HOME on Windows too
+# VE4: QtWebEngine's Chromium sandbox needs a setuid helper this container
+# lacks — headless only; the shipped app never disables it (on Windows the
+# sandbox works out of the box).
+os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
+os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu")  # headless: no GPU here
 # 0.9.4: the reorganization moved the source into build/ — the suite's import
 # path follows it, and the sample folder now lives under docs/.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))

@@ -17,8 +17,8 @@ knight:
 flag:
   name: 'The Flag'
   sprite: 'flag'
-  x: 1344
-  y: 128
+  x: 1792
+  y: 576
 pet_slime:
   name: 'Loyal Slime'
   sprite: 'slime_idle_1'

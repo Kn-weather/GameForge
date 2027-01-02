@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from PySide6.QtCore import QProcess, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog,
+from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog,
                                QFormLayout, QHBoxLayout, QLabel, QLineEdit,
                                QMessageBox, QPlainTextEdit, QPushButton,
                                QWidget)
@@ -54,10 +54,13 @@ class BuildMixin:
         enums = QPlainTextEdit(", ".join(f"{k}: {', '.join(v)}" for k, v in p.enums.items()))
         enums.setPlaceholderText("one per line:  facing: west, east")
         widgets["enums"] = enums
+        auto = QCheckBox("Auto-build on Save all (VE4) — Save all builds, then Play is fresh")
+        auto.setChecked(bool(getattr(p, "auto_build", False)))
+        widgets["auto"] = auto
         rows = [("Game name", widgets["game"]), ("Build command", widgets["cmd"]),
                 ("Build folder", with_browse("wdir", self.pick_dir, "Choose the build folder")),
                 ("Play file", with_browse("play", self.pick_file, "Choose the game file")),
-                ("Drop-down lists", enums)]
+                ("Drop-down lists", enums), ("Play turnaround", auto)]
         for label, w in rows: form.addRow(label, w)
         hint = QLabel("Changes are stored outside the game folder, so the game's repo checks stay green.")
         hint.setWordWrap(True); form.addRow(hint)
@@ -74,6 +77,7 @@ class BuildMixin:
         p = self.profile
         p.game, p.build_cmd, p.build_dir, p.play = (w["game"].text().strip(), w["cmd"].text().strip(),
             w["wdir"].text().strip(), w["play"].text().strip())
+        p.auto_build = w["auto"].isChecked()               # VE4: the opt-in
         p.enums = {}
         for line in w["enums"].toPlainText().splitlines():
             if ":" in line:
@@ -96,6 +100,11 @@ class BuildMixin:
                 return QMessageBox.critical(self, "Build", "The files did not save, so nothing was built.")
         if self.proc is not None:
             return QMessageBox.information(self, "Build", "A build is already running.")
+        self._spawn_build(p)
+
+    def _spawn_build(self, p):
+        """The QProcess act both Build and the VE4 auto-build share (the
+        G5 bound-method connections, the streamed output, the dock)."""
         self.outd.show(); self.out.clear()
         self.out.appendPlainText(f"$ {p.build_cmd}   (in {p.build_dir})\n")
         args = QProcess.splitCommand(p.build_cmd)
@@ -107,6 +116,19 @@ class BuildMixin:
         self.proc.errorOccurred.connect(self.build_failed_to_start)   # 0.9.1 (C2)
         self.proc.start(args[0], args[1:])
         self.statusBar().showMessage("Building…")
+
+    def auto_build_kick(self):
+        """VE4: the project's opt-in — Save all builds immediately, so the
+        edit→play gap is one keystroke cycle (Ctrl+S, then Ctrl+P shows the
+        fresh build). No dialogs: it runs only after a successful save, and
+        a busy build queue is a status note, not a question."""
+        p = getattr(self, "profile", None)
+        if not p or not p.build_cmd or not p.build_dir:
+            return
+        if self.proc is not None:
+            self.statusBar().showMessage("A build is already running — Play after it finishes.", 8000)
+            return
+        self._spawn_build(p)
 
     def browse_clicked(self):
         fn, w, title = self.sender()._gf
@@ -208,4 +230,6 @@ class BuildMixin:
                     "it may not show them.\n\nBuild first, or Play anyway?") \
                     != QMessageBox.Yes:
                 return
+        if self.play_panel_available():            # VE4-L: the game plays inside
+            return self.play_in_app(target)
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(target)))
