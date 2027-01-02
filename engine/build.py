@@ -35,7 +35,7 @@ OUT_FILE = "index.html"
 
 ENGINE_JS = ("core.js", "icons.js", "audio.js", "save.js", "loop.js")
 ENGINE_JS_V2 = ("scene.js", "render.js", "input.js", "camera.js",
-                "collide.js", "tiles.js")   # the world layer (RE1+RE2) - format: 2 only
+                "collide.js", "tiles.js", "anim.js")   # the world layer (RE1-RE3) - format: 2 only
 ENGINE_CSS = ("base.css",)
 
 # ── the strict dialect, as regular expressions (RT's exact rules) ─────────
@@ -424,6 +424,59 @@ def validate_levels(settings):
                          f"(or use '.' for empty / 'P' for the player spawn)")
 
 
+def validate_sprites(settings, assets):
+    """settings/sprites.yaml (RE3, the world layer): the sprite catalog -
+    EXACTLY the shape the GameForge Assets page manages, so the editor
+    authors what the runtime plays. The catalog carries three groups -
+    families, models, statics - all three present, each a group (empty
+    allowed; the Assets page refuses the file otherwise, and the build
+    agrees with it). A family block's sub-maps are its clips (scalars
+    like name are not clips); each clip declares first (default 1),
+    frames (the count) and fps (default 4); the frame keys are computed
+    the editor's way - family_clip_N (a clip named 'flick' numbers bare,
+    family_N). Every computed key must exist in the graphics manifest -
+    a clip naming a missing frame fails the build with the key named
+    (bad art still cannot ship silently)."""
+    fname = "sprites.yaml"
+    tree = settings["sprites"]
+    if not isinstance(tree, Node):
+        fail(fname, "the file must be the sprite catalog (families, models, statics)")
+    for group in ("families", "models", "statics"):
+        if group not in tree:
+            fail(fname, f"the catalog carries all three groups - {group}: is missing "
+                        f"(empty allowed; the Assets page's own shape)")
+        if not isinstance(tree[group], Node):
+            fail(fname, f"{group}: must be a group of named entries (empty allowed)")
+    fams = tree["families"]
+    for fam, block in fams.items():
+        if not isinstance(block, Node):
+            fail(f"{fname}: {fam}", "must be a family block (its clips), not a bare value")
+        for clip, meta in block.items():
+            if not isinstance(meta, Node):
+                continue                     # scalars (name, facing...) are not clips
+            for k in ("first", "frames", "fps"):
+                v = meta.get(k)
+                if v is None:
+                    continue
+                if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+                    fail(f"{fname}: {fam}.{clip}", f"{k} must be a bare whole number (>= 0)")
+            first = meta.get("first", 1)
+            if not isinstance(first, int) or first < 1:
+                fail(f"{fname}: {fam}.{clip}", "first must be a bare whole number >= 1")
+            n = meta.get("frames", 0)
+            if not isinstance(n, int) or n < 0:
+                fail(f"{fname}: {fam}.{clip}", "frames must be a bare whole number >= 0")
+            fps = meta.get("fps", 4)
+            if not isinstance(fps, int) or fps < 1:
+                fail(f"{fname}: {fam}.{clip}", "fps must be a bare whole number >= 1")
+            for num in range(first, first + n):
+                key = f"{fam}_{num}" if clip == "flick" else f"{fam}_{clip}_{num}"
+                if key not in assets["sprites"]:
+                    fail(f"{fname}: {fam}.{clip}",
+                         f"frame '{key}' is not in the graphics manifest - declare it under "
+                         f"sprites: in settings/graphics.yaml (or fix the clip's frames)")
+
+
 # ═══════════════════════════════ the build ════════════════════════════════
 
 def _js(v):
@@ -491,6 +544,8 @@ def main(argv):
         validate_tiles(settings, assets)
     if "levels" in settings:
         validate_levels(settings)
+    if "sprites" in settings:
+        validate_sprites(settings, assets)
 
     # 4. engine sources (tokens resolve in css; js is engine-neutral).
     #    The world layer (scene, render) rides only with format: 2 -

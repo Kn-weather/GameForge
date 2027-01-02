@@ -1,0 +1,20 @@
+# The sprite catalog (the world layer - engine/FORMAT.md): EXACTLY the
+# shape the GameForge Assets page manages, so the editor authors what
+# the runtime plays (and the Assets page previews it). The catalog
+# carries three groups - families, models, statics (all three, empty
+# allowed - the Assets page's own shape). A family block's sub-maps are
+# its clips; each clip declares first (default 1), frames (the count)
+# and fps (default 4); the frame keys are computed - knight_walk_1,
+# knight_walk_2 - and every one must exist in graphics.yaml (the build
+# names any that don't). IDs are permanent.
+families:
+  knight:
+    name: 'Knight'
+    idle:
+      fps: 4
+      frames: 1
+    walk:
+      fps: 8
+      frames: 2
+models:
+statics:

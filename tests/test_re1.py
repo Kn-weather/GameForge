@@ -95,7 +95,12 @@ class TestV1IsByteIdentical:
         page = with_mods.decode("utf-8")
         builder = _engine_builder()
         for mod, marker in _v2_markers(builder).items():
-            assert marker not in page, f"{mod} ({marker}) must not enter a v1 build"
+            # a DECLARATION-position match, not a substring: 'Anim' must not
+            # be declared in a v1 page - but requestAnimationFrame (loop.js)
+            # is not a declaration of Anim
+            assert not re.search(rf"^(?:const|class|function)\s+{re.escape(marker)}\b",
+                                 page, re.M), \
+                f"{mod} ({marker}) must not be declared in a v1 build"
 
         for mod in builder.ENGINE_JS_V2:
             (root / "engine" / "js" / mod).unlink()
@@ -135,8 +140,8 @@ class TestV1IsByteIdentical:
 
 # ═══════════════════════════ entities.yaml validation ══════════════════════
 
-ENT_GOOD = ("knight:\n  name: 'Knight'\n  sprite: 'knight'\n  x: 96\n  y: 608\n"
-            "slime:\n  sprite: 'knight'\n  x: 0\n  y: 0.5\n")   # floats are numbers too
+ENT_GOOD = ("knight:\n  name: 'Knight'\n  sprite: 'knight_idle_1'\n  x: 96\n  y: 608\n"
+            "slime:\n  sprite: 'knight_idle_1'\n  x: 0\n  y: 0.5\n")   # floats are numbers too
 
 
 class TestEntitiesValidated:
@@ -149,10 +154,10 @@ class TestEntitiesValidated:
         (root / "settings" / "entities.yaml").write_text(entities, encoding="utf-8")
         if graphics:
             (root / "settings" / "graphics.yaml").write_text(
-                "sprites:\n  knight:\n    file: 'assets_src/sprites/knight.png'\n    size: 217\n",
+                "sprites:\n  knight_idle_1:\n    file: 'assets_src/sprites/knight_idle_1.png'\n    size: 217\n",
                 encoding="utf-8")
-            shutil.copy(STARTER_PF / "assets_src" / "sprites" / "knight.png",
-                        root / "assets_src" / "sprites" / "knight.png")
+            shutil.copy(STARTER_PF / "assets_src" / "sprites" / "knight_idle_1.png",
+                        root / "assets_src" / "sprites" / "knight_idle_1.png")
         return root
 
     def test_good_entities_check_and_build(self, tmp_path):
@@ -165,7 +170,7 @@ class TestEntitiesValidated:
         assert "class Ent" in page            # format: 2 pulled the world layer in
 
     def test_bad_sprite_names_the_entity_and_sprite(self, tmp_path):
-        root = self._project(tmp_path, ENT_GOOD.replace("sprite: 'knight'\n  x: 96",
+        root = self._project(tmp_path, ENT_GOOD.replace("sprite: 'knight_idle_1'\n  x: 96",
                                                         "sprite: 'knigt'\n  x: 96"))
         r = run_build(root, "--check")
         assert r.returncode == 1
@@ -273,7 +278,7 @@ class TestStarterPlatformer:
         root = self._copy(tmp_path)
         ents = root / "settings" / "entities.yaml"
         ents.write_text(ents.read_text(encoding="utf-8")
-                        .replace("sprite: 'knight'", "sprite: 'knigt'"),
+                        .replace("sprite: 'knight_idle_1'", "sprite: 'knigt'"),
                         encoding="utf-8")
         r = run_build(root, "--check")
         assert r.returncode == 1 and "'knigt'" in r.stderr

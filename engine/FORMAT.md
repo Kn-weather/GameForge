@@ -140,6 +140,13 @@ Every scalar in every settings file is addressable at build time:
   (`w`, `h`), the `P` letter's `spawn`, `solidAt(col, row)` /
   `solidPx(x, y)` for collision, and a camera-aware `draw()` that only
   touches visible tiles.
+- **anim** *(format: 2)* — `Anim(familyId, familyBlock)` builds a clip
+  player from a sprites.yaml family (below): `.play(name)` (switches
+  clips — frame 0 shows immediately; a same-clip call is a no-op; an
+  unknown clip throws), `.frame(dt)` (advances at the clip's fps, loops,
+  and reports the current frame KEY — also kept on `.key` for draw
+  hooks), plus the Ent-level hook `ent.play(clip)` (forwards to
+  `ent.anim` when the game set one). A one-frame clip shows as a still.
 
 ## Assets — the manifests (the GameForge Assets-page format)
 
@@ -246,8 +253,43 @@ solid lookups); `Collide.moveAndCollide` walks entities against it; the
 starter-platformer in the GameForge repo is the reference implementation
 of the whole playable loop.
 
-Arriving in later engine phases (documented as they land): sprite
-animation playback (RE3) — and, with it, the AI pack runtime (AP1).
+### The sprite catalog — settings/sprites.yaml
+
+Animation is data too — in EXACTLY the shape the GameForge Assets page
+manages, so the editor authors what the runtime plays and the Assets
+page previews it. The catalog carries three groups — `families`,
+`models`, `statics` — **all three present, each a group (empty
+allowed; the Assets page refuses the file otherwise, and the build
+agrees with it)**. A family block's sub-maps are its clips (scalars like
+`name` are not clips); each clip declares `first` (the starting frame
+number, default 1), `frames` (the count) and `fps` (default 4); the
+frame KEYS are computed — `family_clip_N` (the one exception: a clip
+named `flick` numbers bare, `family_N`):
+
+```yaml
+# settings/sprites.yaml
+families:
+  knight:
+    name: 'Knight'
+    idle:
+      fps: 4
+      frames: 1          # -> knight_idle_1
+    walk:
+      fps: 8
+      frames: 2          # -> knight_walk_1, knight_walk_2
+models:
+statics:
+```
+
+Every computed key must exist under `sprites:` in `graphics.yaml` —
+**a clip naming a missing frame fails the build with the key named**
+(`sprites.yaml: knight.walk: frame 'knight_walk_3' is not in the
+graphics manifest`). At runtime, `Anim('knight', DATA.sprites.families.
+knight)` plays the clips (`ent.play('walk')` + `ent.anim.frame(dt)` —
+the module list above).
+
+Arriving in later engine phases (documented as they land): the AI pack
+runtime (`ai.js`, AP1) — behavior as data, the Kenshi FCS idea.
 
 ## The build
 

@@ -218,6 +218,24 @@ YAML dialects (single-quoted text, indented lists, bare {dotted.refs}).
      25 entries with __pycache__ excluded from the packer (an import
      had leaked a .pyc into it). v1 games still build byte-identical -
      the suite proves it against the whole six-module set now.
+0.10.2 (RE3, plan v4): sprite animation playback - engine/js/anim.js,
+     format: 2 only. Clips read EXACTLY the family/clip shape the Assets
+     page manages (settings/sprites.yaml: the families/models/statics
+     catalog, all three groups, empty allowed - the Assets page's own
+     rule, now the build's too; a family's sub-maps are its clips;
+     first/frames/fps; keys computed family_clip_N, the flick
+     exception bare family_N). The build validates every computed key
+     against the graphics manifest - a clip naming a missing frame
+     fails with the KEY named. At runtime Anim(family) plays clips
+     (frame 0 shows at play, advance at fps, loop), ent.play(clip) is
+     the Ent-level hook, and the starter's knight walks with a real
+     clip: idle (1 frame), walk (2 frames at 8 fps - the stride pose's
+     spread legs land on the canvas, proven per browser engine). The
+     knight art becomes a family (knight_idle_1/walk_1/walk_2 - the
+     bare knight.png key retires; the generator grows the stride pose).
+     v1 games still build byte-identical (the exclusion check is
+     declaration-position now - 'Anim' inside requestAnimationFrame is
+     not a declaration).
 """
 
 import sys

@@ -1,10 +1,12 @@
 # The placed things (the world layer's entity sheet - engine/FORMAT.md).
 # The build validates every entity: x/y bare numbers, sprite a key
 # declared in graphics.yaml. IDs are permanent. The knight's x/y is the
-# fallback spawn; a level's 'P' letter (levels.yaml) overrides it.
+# fallback spawn; a level's 'P' letter (levels.yaml) overrides it. The
+# knight's clips (idle, walk) live in sprites.yaml - the sprite below is
+# the family's idle frame, and the game's Anim plays over the family.
 knight:
   name: 'Jack'
-  sprite: 'knight'
+  sprite: 'knight_idle_1'
   x: 64
   y: 544
 flag:

@@ -9,10 +9,16 @@ library only, like the builder. Run from the repo root:
     python tools/make_platformer_art.py
 
 Writes into starter-platformer/assets_src/sprites/:
-  knight.png      32x32, facing right (drawSprite flips it for left)
-  tile_grass.png  32x32, a grass-topped dirt block
-  tile_stone.png  32x32, a mortared stone block
-  flag.png        32x32, the goal flag on a pole
+  knight_idle_1.png   32x32, standing (the idle clip's one frame)
+  knight_walk_1.png   32x32, the stride pose (legs apart)
+  knight_walk_2.png   32x32, the passing pose (legs together)
+  tile_grass.png      32x32, a grass-topped dirt block
+  tile_stone.png      32x32, a mortared stone block
+  flag.png            32x32, the goal flag on a pole
+
+The knight frames are the family the Assets page groups (sprites.yaml:
+knight -> idle/walk clips; the keys are the computed family_clip_N
+shape). All facing right - drawSprite flips for left.
 """
 import struct
 import zlib
@@ -196,6 +202,32 @@ FLAG_GRID = [
 ]
 
 
+# The stride pose (knight_walk_1): the same knight with the leg block
+# (rows 21-29) spread - left leg one pixel left, right leg one right.
+STRIDE_LEGS = [
+    ".....OHHHHHHHHHO................",        # 21: the hip, unchanged
+    "....OHHH.....HHHO..............",         # 22-27: the stride
+    "....OHHH.....HHHO..............",
+    "....OHHH.....HHHO..............",
+    "....OHHH.....HHHO..............",
+    "....OHHH.....HHHO..............",
+    "....OHHH.....HHHO..............",
+    "...ODDDD.....DDDDO............",          # 28: the feet flare
+    "..OGGGGO.....OGGGGO...........",          # 29: the boots
+]
+
+
+def knight_grids():
+    """idle_1 and walk_2 = the standing grid; walk_1 = the stride grid
+    (base rows 0-20 + the spread legs + the margin rows)."""
+    standing = KNIGHT_GRID
+    stride = KNIGHT_GRID[:21] + STRIDE_LEGS + KNIGHT_GRID[30:]
+    assert len(stride) == H
+    return {"knight_idle_1.png": standing,
+            "knight_walk_1.png": stride,
+            "knight_walk_2.png": standing}
+
+
 # ═══════════════════════════ the writer ═══════════════════════════════════
 
 def chunk(tag, data):
@@ -224,12 +256,13 @@ def pieces():
     normalized to the 32-wide cell (trailing sky is transparent padding)."""
     def fit(rows):
         return [r.ljust(W, ".")[:W] for r in rows]
-    return {
-        "knight.png": ([("." * 4 + r).ljust(W, ".")[:W] for r in KNIGHT_GRID], KNIGHT_PALETTE),
-        "tile_grass.png": (fit(GRASS_GRID), GRASS_PALETTE),
-        "tile_stone.png": (fit(STONE_GRID), STONE_PALETTE),
-        "flag.png": (fit(FLAG_GRID), FLAG_PALETTE),
-    }
+    out = {}
+    for fname, grid in knight_grids().items():
+        out[fname] = ([("." * 4 + r).ljust(W, ".")[:W] for r in grid], KNIGHT_PALETTE)
+    out["tile_grass.png"] = (fit(GRASS_GRID), GRASS_PALETTE)
+    out["tile_stone.png"] = (fit(STONE_GRID), STONE_PALETTE)
+    out["flag.png"] = (fit(FLAG_GRID), FLAG_PALETTE)
+    return out
 
 
 def main():

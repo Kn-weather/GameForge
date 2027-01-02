@@ -56,7 +56,14 @@ function respawn() {
   knight.vx = 0; knight.vy = 0;
 }
 
-knight.draw = r => r.drawSprite(K.sprite, knight.x, knight.y,
+/* animation: the knight's clips (sprites.yaml - the same family/clip
+   shape the Assets page manages; the build validated every frame key).
+   Ent.play switches clips; anim.frame advances at the clip's fps. */
+knight.anim = Anim('knight', DATA.sprites.families.knight);
+knight.play('idle');
+S.animFrame = knight.anim.key || K.sprite;      // the debug/test surface
+
+knight.draw = r => r.drawSprite(knight.anim.key || K.sprite, knight.x, knight.y,
                                 { w: knight.w, h: knight.h, flip: S.face < 0 });
 flag.draw = r => r.drawSprite(F.sprite, flag.x, flag.y, { w: flag.w, h: flag.h });
 Scene.add(flag);
@@ -110,7 +117,10 @@ Loop.start(dt => {
   if (knight.y > level.h + PIT_MARGIN) respawn();      // fell off the world
   if (Collide.aabb(knight, flag)) win();               // reached the flag
 
+  knight.play(dir ? 'walk' : 'idle');
+  knight.anim.frame(dt);
   S.x = knight.x; S.y = knight.y;                   // the live debug/test surface
+  S.animFrame = knight.anim.key;
   Camera.update(dt);
   Scene.update(dt);
   Render.cls(DATA.theme.colors.sky);

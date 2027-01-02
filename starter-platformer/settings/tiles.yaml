@@ -10,7 +10,7 @@ solid_grass:
   solid: true
   letter: 'G'
 solid_stone:
-  name: 'Stone Block'
-  sprite: 'tile_stone'
-  solid: true
+  name: 'Grass Block'
+  sprite: 'tile_grass'
+  solid: false
   letter: 'S'
